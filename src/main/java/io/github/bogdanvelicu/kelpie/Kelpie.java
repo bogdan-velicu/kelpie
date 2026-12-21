@@ -37,6 +37,7 @@ public class Kelpie implements ClientModInitializer {
         io.github.bogdanvelicu.kelpie.util.hypixel.ManaTracker.init();
         io.github.bogdanvelicu.kelpie.util.hypixel.ManaModel.init();
         io.github.bogdanvelicu.kelpie.util.hypixel.MiningEvents.init();
+        io.github.bogdanvelicu.kelpie.util.hypixel.TreasureChests.init();
         // Connection health (packet timestamps, server TPS) starts fresh on every join.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> NetworkStats.reset());
 

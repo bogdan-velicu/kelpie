@@ -28,6 +28,7 @@ public abstract class LevelChunkMixin {
         Level level = ((LevelChunk) (Object) this).getLevel();
         if (level != null && level.isClientSide()) {
             BlockScanner.onBlockChanged(pos, old, state);
+            io.github.bogdanvelicu.kelpie.util.hypixel.TreasureChests.onBlockChanged(pos, old, state);
         }
     }
 }
