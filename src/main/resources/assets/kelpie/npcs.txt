@@ -1,0 +1,537 @@
+# Where NPCs stand: island|x|y|z|name. Made by scripts/npcs.py, do not edit.
+# Source: NotEnoughUpdates-REPO (MIT, Copyright (c) 2020 Moulberry), commit 578aafc3621cfdc6f6c8e2f0e5841d5761f0e99b
+combat_1|-361|111|-290|Archaeologist
+combat_1|-272|113|-197|Bramass Beastslayer
+combat_1|-282|122|-191|Grandma Wolf
+combat_1|-203|83|-237|Haymitch
+combat_1|-261|94|-285|Ike
+combat_1|-265|94|-285|Michael
+combat_1|-265|71|-324|Rick
+combat_1|-279|121|-183|Shaggy
+combat_1|-299|62|-195|Spider Tamer
+combat_3|-608|22|-285|Gregory
+combat_3|-495|121|-242|Guber
+combat_3|-589|22|-271|Lone Adventurer
+combat_3|-505|101|-285|Pearl Dealer
+combat_3|-597|5|-272|Tyzzo
+crimson_isle|-86|119|-771|Alchemage
+crimson_isle|-82|93|-734|Alwin
+crimson_isle|-622|110|-742|An
+crimson_isle|-323|153|-1008|Aranya
+crimson_isle|-3|94|-820|Arba
+crimson_isle|0|94|-824|Arbadak
+crimson_isle|-360|190|-552|Arch
+crimson_isle|-360|118|-971|Aviar
+crimson_isle|-152|129|-809|Avorius
+crimson_isle|-638|123|-791|Baar
+crimson_isle|-581|99|-711|Barbarian Emissary
+crimson_isle|-625|101|-795|Barter
+crimson_isle|-84|108|-776|Belanor
+crimson_isle|-637|103|-785|Bromm
+crimson_isle|-613|100|-787|Bruto
+crimson_isle|-635|125|-688|Bruuh
+crimson_isle|1|104|-803|Carrolyn
+crimson_isle|-580|117|-687|Chief Scorn
+crimson_isle|-604|108|-861|Chihai
+crimson_isle|-131|90|-711|Colore
+crimson_isle|-668|127|-924|Corm
+crimson_isle|-371|114|-1042|Crag
+crimson_isle|-204|113|-956|Cyndarin
+crimson_isle|-16|124|-882|Dean
+crimson_isle|-290|129|-982|Desperate Engineer
+crimson_isle|-325|191|-1016|Drakuu
+crimson_isle|-61|108|-812|Edelis
+crimson_isle|-365|80|-477|Elle
+crimson_isle|-61|108|-747|Elmar
+crimson_isle|-28|109|-771|Ezekiel
+crimson_isle|-376|118|-971|Gnyl
+crimson_isle|-132|101|-756|Grelius
+crimson_isle|-686|117|-832|Gris
+crimson_isle|-664|109|-737|Grog
+crimson_isle|-47|109|-780|Hilda
+crimson_isle|-550|98|-708|Igor
+crimson_isle|-31|94|-824|Igrupan
+crimson_isle|-545|120|-854|Jine
+crimson_isle|-596|114|-640|Kaus
+crimson_isle|-562|98|-688|Keran
+crimson_isle|-111|100|-827|Kheharad
+crimson_isle|-132|101|-754|Krevius
+crimson_isle|-659|107|-742|Kutral
+crimson_isle|-570|112|-642|Kuudra Archaeologist
+crimson_isle|-390|82|-701|Kuudra Believer
+crimson_isle|-371|114|-1038|Kuudra Gatekeeper
+crimson_isle|-106|127|-817|Kuudra Loremaster
+crimson_isle|-566|109|-657|Lasea
+crimson_isle|-109|101|-804|Lys
+crimson_isle|-132|89|-723|Mage Emissary
+crimson_isle|-645|103|-826|Marthos
+crimson_isle|-234|109|-602|Master Tao
+crimson_isle|-3|94|-825|Mazakala
+crimson_isle|-132|101|-789|Mollim
+crimson_isle|-658|107|-739|Nall
+crimson_isle|-112|100|-844|Odexar
+crimson_isle|-373|208|-810|Odger
+crimson_isle|-87|94|-744|Offea
+crimson_isle|-130|129|-815|Pablo
+crimson_isle|-637|108|-765|Pam
+crimson_isle|-573|118|-740|Plenk
+crimson_isle|-569|121|-775|Pomtair
+crimson_isle|-577|119|-857|Porc
+crimson_isle|-562|98|-690|Prie
+crimson_isle|-118|105|-755|Queen Nyx
+crimson_isle|-143|101|-828|Rhanora
+crimson_isle|-147|107|-854|Rollim
+crimson_isle|-26|123|-769|Rulenor
+crimson_isle|-139|100|-816|Seffea
+crimson_isle|-71|107|-757|Selenar
+crimson_isle|-700|131|-888|Sirih
+crimson_isle|-597|123|-846|Strux
+crimson_isle|-615|116|-706|Suus
+crimson_isle|-613|123|-765|Truu
+crimson_isle|-79|108|-788|Udel
+crimson_isle|-126|101|-784|Ulyn
+crimson_isle|-86|105|-820|Velyna
+crimson_isle|-381|115|-1031|Vesuvius
+crimson_isle|-363|115|-1031|Vulcan
+crimson_isle|-613|124|-786|Yoink
+crimson_isle|-81|115|-792|Ziri
+crystal_hollows|495|106|556|Emissary Sisko
+crystal_hollows|475|106|513|Gemma
+crystal_hollows|530|106|556|Geonathan Greatforge
+dungeon_hub|-55|119|-4|Adventurer Saul
+dungeon_hub|-28|119|35|Croesus
+dungeon_hub|-19|86|4|Guildford
+dungeon_hub|-50|119|10|Malik
+dungeon_hub|-62|123|0|Mort
+dungeon_hub|-50|119|-10|Ophelia
+farming_1|163|77|-359|Beth
+farming_1|167|91|-599|Farmer Jon
+farming_1|144|73|-241|Farmhand
+farming_1|181|77|-381|Friendly Hiker
+farming_1|148|77|-375|Hungry Hiker
+farming_1|319|102|-471|Hunter Ava
+farming_1|116|73|-256|Husbandry Merchant
+farming_1|245|95|-345|Jake
+farming_1|177|77|-356|Mason
+farming_1|206|44|-500|Moby
+farming_1|388|85|-373|Shepherd
+farming_1|260|182|-566|Spaceman
+farming_1|285|104|-549|Talbot
+farming_1|284|104|-545|Tammy
+farming_1|278|104|-545|Tony
+farming_1|200|92|-437|Treasure Hunter
+farming_1|281|104|-543|Trevor
+farming_1|102|82|-283|Windmill Operator
+fishing_1|38|71|6|Carly
+fishing_1|17|71|14|Hattie
+fishing_1|-10|74|-10|Jonesy
+fishing_1|6|72|4|Junker Joel
+fishing_1|27|59|-26|Researcher Gilbert
+fishing_1|23|78|-25|Roddy
+foraging_1|-278|80|-18|Charlie
+foraging_1|-364|89|44|Gustave
+foraging_1|-336|92|73|Joyful Viking
+foraging_1|-453|110|29|Master Tactician Funk
+foraging_1|-336|92|73|Melancholic Viking
+foraging_1|-412|109|71|Melody
+foraging_1|-448|120|-64|Molbert
+foraging_1|-371|84|-65|Old Shaman Nyko
+foraging_1|-365|102|-91|Ryan
+foraging_1|-305|76|-80|Vanessa
+foraging_2|-649|89|-4|Agatha
+foraging_2|-626|116|-37|Alan
+foraging_2|-593|113|8|Albert
+foraging_2|-579|114|2|Amaury
+foraging_2|-558|111|48|Auryon
+foraging_2|-599|116|-38|Banker Bonsai
+foraging_2|-685|129|64|Boris
+foraging_2|-629|117|47|Brian
+foraging_2|-627|99|-88|Coral
+foraging_2|-594|114|-14|David Hunterborough
+foraging_2|-706|94|33|Dax
+foraging_2|-554|110|-17|Hina
+foraging_2|-652|89|-25|Jaeger
+foraging_2|-654|113|-70|Kiara
+foraging_2|-602|115|-12|Kysha
+foraging_2|-594|118|14|Loras
+foraging_2|-580|93|31|Martin
+foraging_2|-620|87|-7|Nemo
+foraging_2|-585|113|-41|Oden
+foraging_2|-599|127|-21|Pounce
+foraging_2|-704|162|3|Rosemary
+foraging_2|-595|114|-18|Salvage Old Attributes
+foraging_2|-692|121|81|Sawyer
+foraging_2|-580|114|-24|Swoop
+foraging_2|-616|108|2|Talia
+foraging_2|-657|115|-40|Teddy
+foraging_2|-642|55|48|Tilus
+foraging_2|-689|116|-36|Vaeri
+foraging_3|-712|108|178|Andrea
+foraging_3|-616|75|208|Ant
+foraging_3|-707|108|165|Archie
+foraging_3|-667|95|166|Beekeeper Bartholomew
+foraging_3|-646|161|194|Dory
+foraging_3|-640|95|246|Forager Daniel
+foraging_3|-726|137|228|Forager Rowan
+foraging_3|-695|94|200|Freddy
+foraging_3|-691|93|155|Helia
+foraging_3|-628|99|226|Honey
+foraging_3|-686|17|232|Hooded Occultist
+foraging_3|-666|145|170|Hunter Jean
+foraging_3|-653|103|167|Hunter McNeil
+foraging_3|-575|153|248|Maxim
+foraging_3|-655|98|220|Miria
+foraging_3|-567|80|271|Oen
+foraging_3|-733|99|185|Safari Manager
+foraging_3|-720|99|178|Safari Receptionist
+foraging_3|-697|94|178|Safari Shill
+foraging_3|-542|110|276|Treehugger Timothy
+hub|11|75|2|Agnes
+hub|91|76|-4|Alchemist
+hub|17|75|1|Alcina
+hub|66|80|-59|Alda
+hub|-3|78|4|Alixer
+hub|-16|74|-69|Amelia
+hub|88|68|-49|Angler Angus
+hub|102|68|-37|Angler Marvin
+hub|81|72|-90|Anita
+hub|-153|63|-34|Apprentice
+hub|53|72|-112|Arthur
+hub|112|68|-32|Baha
+hub|-6|71|-47|Baker
+hub|-84|74|-136|Bartender
+hub|11|72|-59|Bea
+hub|8|79|10|Biblio
+hub|-78|71|-70|Billy Joe
+hub|3|78|4|Bingo
+hub|10|63|-127|Blacksmith
+hub|-18|46|-119|Brigette
+hub|-9|71|-62|Builder
+hub|-103|71|9|Carnival Cowboy
+hub|-81|73|0|Carnival Fisherman
+hub|-89|72|-18|Carnival Leader
+hub|-107|74|-2|Carnival Pirateman
+hub|-138|74|-42|Carpenter
+hub|-83|72|-18|Chantelle
+hub|-15|75|-76|Christopher
+hub|-2|79|10|Clerk Seraphine
+hub|-50|69|-67|Combat Merchant
+hub|27|68|33|Curator
+hub|-29|58|-90|Damia
+hub|-78|72|-7|Doug
+hub|20|63|-136|Dusk
+hub|44|77|100|Elise
+hub|-7|79|19|Elizabeth
+hub|-74|71|-81|Enchantment Nerd
+hub|42|97|93|Erihann
+hub|9|73|-63|Fann
+hub|63|72|-114|Farm Merchant
+hub|61|72|-148|Farmer Rigby
+hub|-33|69|6|Fear Mongerer
+hub|55|73|-131|Feast Baker Scott
+hub|47|73|-122|Feast Chef Ted
+hub|71|67|-33|Fisherman Gerald
+hub|41|70|-23|Fisherwoman Enid
+hub|95|68|-47|Fishing Merchant
+hub|99|64|-57|Gavin
+hub|21|74|-60|George
+hub|-60|69|-84|Ghost of Armorsmith
+hub|81|72|-85|Ghost of Baking Specialist
+hub|44|87|98|Ghost of Game Agent
+hub|-86|76|-153|Ghost of Goon
+hub|-41|72|-25|Ghost of Warren
+hub|123|79|165|Gladiator
+hub|44|112|99|Grumblefoot
+hub|125|69|-45|Gwynnie
+hub|10|71|-16|HYPIXEL DISCORD
+hub|38|71|-91|Hootie
+hub|23|76|117|Hoppity
+hub|-6|69|-23|Hub Selector
+hub|82|72|-97|Jacob
+hub|-50|70|-61|Jacobus
+hub|-41|69|-93|Jax
+hub|-17|45|-97|Jimmy
+hub|60|81|-60|Karis
+hub|10|72|-54|Kat
+hub|3|62|-120|Lazy Miner
+hub|-36|70|-78|Liz
+hub|-251|130|41|Lonely Philosopher
+hub|125|73|165|Lucius
+hub|81|59|-113|Ludleth
+hub|16|71|-9|Lukas the Aquarist
+hub|-124|73|-30|Lumber Jack
+hub|-125|73|-43|Lumber Merchant
+hub|33|73|11|Madame Eleanor Q. Goldsworth III
+hub|-84|68|-130|Maddox the Slayer
+hub|96|75|38|Marco
+hub|-69|70|-80|Master Librarian
+hub|-73|70|-63|Maths Enjoyer
+hub|-67|70|-67|Maxwell
+hub|14|63|-114|Mining Merchant
+hub|41|93|96|Nicole
+hub|-35|69|5|Oringo
+hub|-55|70|-66|Ozanne
+hub|-88|73|-95|Pat
+hub|-6|73|-51|Penelope
+hub|15|71|-9|Pig Shop
+hub|127|69|-63|Plumber Joe
+hub|2|180|60|Professor Wynd
+hub|-33|70|-81|Richard
+hub|-54|69|-89|Rosetta
+hub|-10|71|-16|Salesman
+hub|-54|169|70|Scoop
+hub|-12|45|-105|Scorpius' Ex-Lawyer
+hub|-23|46|-120|Security Clerk
+hub|-12|46|-121|Security Sloth
+hub|29|66|-40|Seymour
+hub|59|72|-145|Shania
+hub|-6|56|-95|Shen's Agent
+hub|114|73|175|Shifty
+hub|91|75|176|Sirius
+hub|-4|64|-189|Smelter Sienna
+hub|0|181|61|Sunny
+hub|-2|79|25|Susan
+hub|37|74|-40|Taylor
+hub|40|72|1|The Handler
+hub|119|65|147|Tia the Fairy
+hub|70|71|-86|Tyashoi Alchemist
+hub|46|101|100|Udium
+hub|-118|62|103|Vargul
+hub|79|74|53|Vincent
+hub|-51|69|-86|Weaponsmith
+hub|48|119|99|Wizard
+hub|48|119|99|Wizard's Assistant
+hub|-18|71|-58|Wool Weaver
+hub|10|69|-71|Zog
+lotus_atoll|-14|71|3|Researcher Betty
+lotus_atoll|75|64|-11|Researcher Jessica
+lotus_atoll|23|83|-51|Researcher Kay
+lotus_atoll|23|66|14|Researcher Lily
+lotus_atoll|-12|71|-7|Researcher Ribery
+lotus_atoll|26|141|-61|Researcher Tay
+lotus_atoll|11|75|30|Researcher Timmy
+lotus_atoll|43|70|29|Researcher Tina
+lotus_atoll|99|68|-6|The Lotus Eater
+mining_1|9|79|-256|Assistant Smith
+mining_1|17|70|-258|Banker John
+mining_1|13|69|-267|Blacksmith William
+mining_1|-66|74|-275|Copper Forger
+mining_1|-6|68|-269|Crafter Carrie
+mining_1|33|89|-319|Gold Forger
+mining_1|-11|71|-245|Golemsmith Gabriel
+mining_1|9|68|-293|Golemsmith Gertrude
+mining_1|-59|83|-317|Iron Forger
+mining_1|60|96|-298|Mintress
+mining_1|-7|55|-305|Novice Normandy
+mining_1|23|67|-283|Old Man Limestone
+mining_1|-4|76|-273|Rusty
+mining_1|8|103|-313|Scrapin' Sally
+mining_1|14|90|-282|Spot
+mining_1|-4|68|-265|Thomas Pickson Jr.
+mining_1|-23|69|-283|Voidfisher Victor
+mining_1|58|101|-298|Zarina
+mining_2|-63|81|-428|Assistant Pick
+mining_2|-76|74|-433|Banker Pockets
+mining_2|15|43|-433|Blacksmith Andrew
+mining_2|-47|74|-418|Bored Piglin
+mining_2|-38|43|-406|Butcher Leo
+mining_2|-67|113|-469|Byegone Elder
+mining_2|-2|41|-419|Cartographer Jamie
+mining_2|-4|41|-417|Cleric Vex
+mining_2|-75|82|-451|Contemplative Piglin
+mining_2|-57|108|-503|Cultist Callum
+mining_2|-4|108|-494|Cultist Sowkd
+mining_2|-74|112|-495|Cultist Steeyul
+mining_2|-42|18|-489|Diamond Miner
+mining_2|-43|108|-512|Elder Paige
+mining_2|-75|54|-449|Emerald Miner
+mining_2|-3|42|-438|Farmer Jack
+mining_2|-20|41|-406|Fisherman Felix
+mining_2|-22|41|-415|Fletcher Ryu
+mining_2|-8|41|-411|Guy
+mining_2|-50|74|-437|Hungry Piglin
+mining_2|-76|114|-476|Karl
+mining_2|-78|109|-437|Lapis Miner
+mining_2|-37|42|-411|Leatherworker Liam
+mining_2|-5|42|-433|Librarian Lynn
+mining_2|-29|111|-428|Lift Operator
+mining_2|-56|73|-448|Mad Redstone Engineer
+mining_2|-16|40|-425|Old Man Duke
+mining_2|-59|73|-428|Piglin Chief
+mining_2|-41|86|-514|Redstone Miner
+mining_2|-40|12|-410|Rhys
+mining_2|-45|43|-405|Shepherd Stella
+mining_2|15|43|-426|Smithmonger
+mining_2|32|46|-497|Snots
+mining_2|5|42|-429|Toolsmith Tom
+mining_2|21|106|-480|Walter
+mining_3|14|202|-148|Banker Broadjaw
+mining_3|-30|215|-89|Bednom
+mining_3|27|204|-145|Bomin
+mining_3|-48|192|44|Brarnas
+mining_3|32|202|-155|Brynmor
+mining_3|-10|203|-103|Bubu
+mining_3|-16|201|-99|Bulvar
+mining_3|-9|129|59|Bylma
+mining_3|-16|136|217|Cold Enjoyer
+mining_3|191|217|154|Dalbrek
+mining_3|-45|192|47|Dalir
+mining_3|43|109|175|Dirt Guy
+mining_3|28|120|238|Dr. Stone
+mining_3|15|128|206|Dulin
+mining_3|89|198|-93|Emissary Braum
+mining_3|-73|153|-11|Emissary Carlton
+mining_3|42|134|22|Emissary Ceanna
+mining_3|-38|200|-132|Emissary Eliza
+mining_3|-133|174|-51|Emissary Fraiser
+mining_3|58|198|-9|Emissary Lilith
+mining_3|2|121|237|Emissary Lissandra
+mining_3|171|150|31|Emissary Wilson
+mining_3|84|224|-118|Fetchur
+mining_3|-3|149|-69|Forge Foreman
+mining_3|18|121|227|Fossil Excavator
+mining_3|-27|125|299|Fossil Muncher
+mining_3|88|200|-108|Fragilis
+mining_3|-2|150|-68|Fred
+mining_3|88|200|-115|Geo
+mining_3|29|203|-149|Gimley
+mining_3|-56|125|331|Grandpa Wolf
+mining_3|-159|149|-15|Guard Gornum
+mining_3|89|199|-98|Gwendolyn
+mining_3|35|203|-146|Hornum
+mining_3|-68|221|-122|Ian
+mining_3|-63|221|-132|Ivan
+mining_3|-73|221|-136|Ivy
+mining_3|-6|146|-18|Jotraeline Greatforge
+mining_3|77|199|-111|Lumina
+mining_3|182|151|61|Marigold
+mining_3|5|201|-109|Old Man Garry
+mining_3|182|197|136|Puzzler
+mining_3|127|196|196|Queen Mismyla
+mining_3|35|128|236|Researcher Beryl
+mining_3|35|120|228|Researcher Jade
+mining_3|165|203|279|Resident Neighbor
+mining_3|92|203|277|Resident Snooty
+mining_3|63|204|200|Royal Resident
+mining_3|35|203|-150|Sargwyn
+mining_3|10|121|245|Scout Plinius
+mining_3|-17|121|232|Scout Scardius
+mining_3|53|141|19|Silnar
+mining_3|0|121|225|Sor'Hen
+mining_3|193|197|205|Tal Ker
+mining_3|34|203|-141|Tarwen
+mining_3|-47|192|47|Thondin
+mining_3|136|196|167|Tornora
+rift|-130|74|167|Alabaster
+rift|-47|117|70|Alatar
+rift|-49|70|-64|Alchemist
+rift|-85|109|97|Argofay Bughunter
+rift|-95|111|95|Argofay Bugshopper
+rift|-5|181|25|Argofay Doorholder
+rift|-137|120|116|Argofay Serialbather
+rift|-96|101|156|Argofay Sonfather
+rift|-93|100|95|Argofay Tencounter
+rift|-136|76|113|Argofay Threebrother
+rift|-98|77|154|Argofay Threebrother
+rift|-93|77|109|Argofay Threebrother
+rift|-151|113|115|Argofay Trafficker
+rift|-138|98|113|Argofay Trafficker
+rift|-136|89|114|Argofay Trafficker
+rift|-92|90|106|Argofay Trafficker
+rift|-97|67|148|Argofay Trailblazer
+rift|-145|94|140|Argofay Treemerger
+rift|-129|74|169|Arora
+rift|-131|74|170|Ashera
+rift|-45|55|-142|Barry
+rift|-2|69|-142|Blacksmith
+rift|-103|73|-104|Chef
+rift|-131|74|173|Chester
+rift|17|102|27|Chipper McPickaxe
+rift|-66|71|-92|Cosmo
+rift|-13|71|-7|Cowboy Nick
+rift|27|72|-77|Cryptosis
+rift|-118|74|173|Dackinoru
+rift|31|73|-94|Damia
+rift|139|71|-12|Deer
+rift|-12|187|33|Defunct Wizardman
+rift|-50|69|-37|Detective Amog
+rift|-79|74|10|Dr. Hibble
+rift|-146|37|28|Dr. Phear
+rift|-52|55|-138|Election Worker Creed
+rift|-55|55|-139|Election Worker Dust
+rift|-45|55|-147|Election Worker Frankie
+rift|-40|55|-139|Election Worker Harriette
+rift|-52|55|-141|Election Worker Soma
+rift|-58|55|-147|Election Worker Stain
+rift|-52|55|-148|Election Worker Violetta
+rift|-50|123|69|Elise
+rift|-128|74|173|Fafnir
+rift|256|131|76|Fairylosopher
+rift|-57|69|-82|Finplex
+rift|-129|80|171|Garlacius
+rift|-70|65|-60|Grandma
+rift|-69|72|-61|Gunther
+rift|-70|67|148|Hound
+rift|-96|76|191|Inverted Sirius
+rift|-122|120|137|Jacquelle
+rift|-86|21|4|Jerry
+rift|-105|73|-102|Joey McPizza
+rift|-34|71|-90|Kat
+rift|-191|69|59|Kay
+rift|-128|80|166|Lazarus
+rift|0|115|36|Madame Eleanor Q. Goldsworth I
+rift|-223|18|-75|Madame Eleanor Q. Goldsworth II
+rift|38|130|42|Madame Eleanor Q. Goldsworth IX
+rift|6|151|23|Madame Eleanor Q. Goldsworth V
+rift|8|180|38|Madame Eleanor Q. Goldsworth VII
+rift|24|155|43|Madame Eleanor Q. Goldsworth X
+rift|205|78|45|Maddox the Slayer
+rift|-192|73|-57|Master Tactician Fink
+rift|-159|98|-75|Mole
+rift|-92|66|157|Motes Grubber
+rift|-178|76|13|Mushroom Guy
+rift|24|90|-90|Nene
+rift|-68|57|-150|Old Election Box
+rift|17|98|19|Old Timer
+rift|60|71|-88|Phaser
+rift|-63|70|-77|Plumber Joe
+rift|-157|72|162|Porhtal
+rift|-16|74|-112|Protester Creed
+rift|-12|72|-101|Protester Dust
+rift|-5|74|-112|Protester Frankie
+rift|-2|75|-109|Protester Harriette
+rift|-17|75|-108|Protester Soma
+rift|-7|72|-101|Protester Stain
+rift|-5|74|-106|Protester Violetta
+rift|-212|73|61|Reed
+rift|-2|71|-43|Roger
+rift|-205|76|49|Roy
+rift|-122|120|137|Sad Jacquelle
+rift|-16|72|-101|Seraphine
+rift|-27|72|-44|Seymour
+rift|-48|73|-161|Shania
+rift|-121|74|174|Shifted
+rift|-70|82|-110|Sorcerer Okron
+rift|38|90|18|Sun Gecko Essence Shop
+rift|-32|72|-38|Taylor
+rift|-113|70|62|Tel Kar
+rift|-129|80|169|Tybalt
+rift|21|108|54|Ubik Von Neumann
+rift|-124|74|173|Vreike
+rift|-48|122|77|Wizard But Weird
+rift|-69|72|-117|Yoshua
+rift|-293|56|-87|ttemme .rD
+safari|-50|66|2|"Hunter" Tobias
+safari|7|88|46|Birdwatcher Tim
+winter|20|77|44|Banker Barry
+winter|-17|76|63|Einary
+winter|-2|76|92|Frosty
+winter|-43|84|-1|Frozen Alex
+winter|53|103|56|Gary
+winter|-11|76|93|Generow
+winter|68|105|33|Gulliver
+winter|16|62|-31|Hendrik
+winter|49|81|50|Maaike
+winter|6|76|95|Sherry
+winter|-23|76|92|St. Jerry
+winter|-93|78|25|Terry

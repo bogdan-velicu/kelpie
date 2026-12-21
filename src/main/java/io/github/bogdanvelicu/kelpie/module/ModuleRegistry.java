@@ -8,6 +8,7 @@ import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro;
 import io.github.bogdanvelicu.kelpie.modules.qol.FreeCam;
 import io.github.bogdanvelicu.kelpie.modules.qol.Freelook;
+import io.github.bogdanvelicu.kelpie.modules.qol.NpcFinder;
 import io.github.bogdanvelicu.kelpie.modules.solvers.AutoChronomatron;
 import io.github.bogdanvelicu.kelpie.modules.solvers.AutoExperiments;
 import io.github.bogdanvelicu.kelpie.modules.solvers.AutoSuperpairs;
@@ -33,6 +34,7 @@ public final class ModuleRegistry {
         register(new FreeCam());
         register(new Freelook());
         register(new MiningMacro());
+        register(new NpcFinder());
         register(new PathfinderDebugHud());
         register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---
