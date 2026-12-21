@@ -63,6 +63,7 @@ its end; screenshots are saved in the run folder.
 | `clickgui` | the menu, themes, settings, key binds |
 | `solvers` | the Experimentation Table |
 | `mining` | Mining Macro, commissions, Raffle, Chest Solver, Nucleus Route |
+| `recorder` | [recordings](docs/RECORDING.md) of real play |
 | `mines` | routes and travel in the real Dwarven Mines; runs only when named, and needs the Bobby cache |
 | `devbridge` | the [dev bridge](docs/DEV_BRIDGE.md); exists only with `-Pdevbridge` |
 
@@ -114,6 +115,8 @@ Without `--failures` it prints the summary; with it, the records that did not en
 
 ### Other commands
 
+- `/kelpie record start <name>`: records mobs, your path and the items you gain, to build new features from
+  ([guide](docs/RECORDING.md)).
 - `/kelpie zone`: the zone Kelpie thinks you and the block you look at are in.
 - `/kelpie waypoint [place]`, `list`, `stop`: record how you travel to a place in the Dwarven Mines, into `Kelpie/runs/`, to
   compare the simulator and the route planner with real play.

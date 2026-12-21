@@ -16,6 +16,8 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 - Work repeated every few ticks ran one tick late each time: every tick was every second tick.
 - No teleports, pickaxe ability or Jump Boost climbs in the Jungle Temple, where Hypixel turns them off.
 - Pass Renewal: buys a new Crystal Hollows pass when yours runs out (off unless switched on).
+- `/kelpie record`: writes down where mobs appear and die, your path and the items you gain, for working out new features
+  from real play. [How to use it](docs/RECORDING.md).
 
 ## [0.1.0] - Unreleased
 
