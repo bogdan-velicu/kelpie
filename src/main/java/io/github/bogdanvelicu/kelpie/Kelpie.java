@@ -60,6 +60,7 @@ public class Kelpie implements ClientModInitializer {
         // Actuation framework (input/rotation/path/world): start-of-tick input before vanilla reads it.
         Actuation.init();
         io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.init();
+        io.github.bogdanvelicu.kelpie.util.client.WaypointRun.init();
         io.github.bogdanvelicu.kelpie.util.client.AutoJoin.init();
         io.github.bogdanvelicu.kelpie.util.hypixel.ZoneMap.init();
 
@@ -72,6 +73,7 @@ public class Kelpie implements ClientModInitializer {
             Render3D.snapshotTick(); // capture this tick's shapes; submitted every frame by the HUD callback
             KeybindManager.tick();
             io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.tick();
+            io.github.bogdanvelicu.kelpie.util.client.WaypointRun.tick();
         });
 
         // Persist once more on a clean shutdown.
