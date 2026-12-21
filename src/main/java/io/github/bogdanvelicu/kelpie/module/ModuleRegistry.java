@@ -1,6 +1,7 @@
 package io.github.bogdanvelicu.kelpie.module;
 
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
+import io.github.bogdanvelicu.kelpie.modules.hud.RotationDebugHud;
 
 /**
  * The single list of every module: add a {@code register(new YourModule())} line below, in alphabetical
@@ -13,6 +14,7 @@ public final class ModuleRegistry {
 
     public static void registerAll() {
         register(new DebugLogHud());
+        register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---
     }
 
