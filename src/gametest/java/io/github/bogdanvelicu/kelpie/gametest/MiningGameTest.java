@@ -750,6 +750,31 @@ public class MiningGameTest implements FabricClientGameTest {
                 mc.player.position() + " keys " + io.github.bogdanvelicu.kelpie.util.input.InputManager.heldSummary()));
         check(m.lastMessage.contains("Here is the Crystal Nucleus"), "nucleus route over a gap: " + m.lastMessage);
 
+        // Nothing breaks (an empty drill, or a place where the server allows no digging): it says so and stops.
+        s.runCommand(fill(565, 105, 505, 580, 111, 521, "minecraft:stone"));
+        s.runCommand(fill(573, 106, 513, 574, 107, 513, "minecraft:air"));
+        s.runCommand("gamemode adventure @p");
+        tp(context, world, 574.5, 106, 513.5, 0, 0);
+        enable(context, m, true);
+        check(waitFor(context, () -> !m.isEnabled(), 1200), "nucleus route digs on at blocks that do not break");
+        check(m.lastMessage.contains("does not break") || m.lastMessage.contains("no headway"), "nucleus route, nothing breaks: " + m.lastMessage);
+        s.runCommand("gamemode survival @p");
+
+        // The server puts back what the client broke, on every side: that is no headway either.
+        int[][] walls = {{565, 105, 505, 572, 111, 521}, {575, 105, 505, 580, 111, 521}, {573, 105, 505, 574, 111, 512},
+                {573, 105, 514, 574, 111, 521}, {573, 108, 513, 574, 111, 513}, {573, 105, 513, 574, 105, 513}};
+        tp(context, world, 574.5, 106, 513.5, 0, 0);
+        enable(context, m, true);
+        for (int t = 0; t < 1200 && context.computeOnClient(mc -> m.isEnabled()); t += 2) {
+            for (int[] w : walls) {
+                s.runCommand(fill(w[0], w[1], w[2], w[3], w[4], w[5], "minecraft:stone"));
+            }
+            context.waitTicks(2);
+        }
+        check(!context.computeOnClient(mc -> m.isEnabled()), "nucleus route digs on at blocks that come back");
+        check(m.lastMessage.contains("Can't get you"), "nucleus route, blocks come back: " + m.lastMessage);
+        enable(context, m, false);
+
         // Jump Boost ends in front of a ledge that needs it; there are stairs further off.
         s.runCommand(fill(530, 105, 505, 580, 105, 521, "minecraft:stone"));
         s.runCommand(fill(552, 106, 505, 580, 111, 521, "minecraft:air"));
@@ -795,10 +820,11 @@ public class MiningGameTest implements FabricClientGameTest {
         context.waitTicks(3);
         check(context.computeOnClient(mc -> io.github.bogdanvelicu.kelpie.util.hypixel.TreasureChests.all().size()) == 1,
                 "the uncovered chest was not noticed");
-        // The lock is on the far side: the player has to walk around the chest.
-        double[][] spots = {{0.3, 0.5, 1.05}, {0.7, 0.25, 1.05}, {0.5, 0.6, 1.05}};
+        // The lock is on the far side, then on the near one, then on the far one again: around the chest and back twice.
+        double[][] spots = {{0.3, 0.5, 1.05}, {0.7, 0.25, -0.05}, {0.5, 0.6, 1.05}};
         for (int i = 0; i < spots.length; i++) {
             var spot = new net.minecraft.world.phys.Vec3(chest.getX() + spots[i][0], chest.getY() + spots[i][1], chest.getZ() + spots[i][2]);
+            int side = spots[i][2] > 0.5 ? 1 : -1;
             boolean aimed = false;
             for (int t = 0; t < 60 && !aimed; t++) {
                 s.runOnServer(srv -> srv.overworld().sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
@@ -808,7 +834,7 @@ public class MiningGameTest implements FabricClientGameTest {
                 aimed = context.computeOnClient(mc -> {
                     var eye = mc.player.getEyePosition();
                     double off = Math.toDegrees(Math.acos(Math.min(1, mc.player.getViewVector(1f).dot(spot.subtract(eye).normalize()))));
-                    return off < 2 && eye.z > spot.z && eye.distanceTo(spot) <= 4;
+                    return off < 2 && (eye.z - spot.z) * side > 0 && eye.distanceTo(spot) <= 4;
                 });
             }
             int lock = i;
@@ -825,6 +851,37 @@ public class MiningGameTest implements FabricClientGameTest {
         world.getConnection().waitForClientboundPackets();
         context.waitTicks(3);
         check(context.computeOnClient(mc -> m.picker().chest() == null && !io.github.bogdanvelicu.kelpie.util.rotation.RotationManager.isBusy()), "the solver kept the camera after the chest opened");
+
+        // Two chests: the lock of the nearer one is walled in, so the other one gets its turn.
+        BlockPos hidden = new BlockPos(bx, FEET, bz - 3);
+        BlockPos open = new BlockPos(bx + 6, FEET, bz);
+        tp(context, world, bx + 0.5, FEET, bz + 0.5, 180, 0);
+        setblock(world, hidden.north(), "stone");
+        for (BlockPos c : new BlockPos[] {hidden, open}) {
+            setblock(world, c, "chest[facing=south]");
+            s.runCommand("tellraw @p \"You uncovered a treasure chest!\"");
+            world.getConnection().waitForClientboundPackets();
+            context.waitTicks(3);
+        }
+        check(context.computeOnClient(mc -> m.picker().chest() != null && m.picker().chest().pos.equals(hidden)), "the nearer chest is not first");
+        boolean turned = false;
+        for (int t = 0; t < 60 && !turned; t++) {
+            s.runOnServer(srv -> {
+                var crit = net.minecraft.core.particles.ParticleTypes.CRIT;
+                srv.overworld().sendParticles(crit, hidden.getX() + 0.5, hidden.getY() + 0.5, hidden.getZ() - 0.05, 1, 0, 0, 0, 0);
+                srv.overworld().sendParticles(crit, open.getX() - 0.05, open.getY() + 0.5, open.getZ() + 0.5, 1, 0, 0, 0, 0);
+            });
+            world.getConnection().waitForClientboundPackets();
+            context.waitTicks(4);
+            turned = context.computeOnClient(mc -> m.picker().chest() != null && m.picker().chest().pos.equals(open)
+                    && mc.player.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(open)) < 5);
+        }
+        check(turned, "a walled-in chest keeps the solver from the other one");
+        setblock(world, hidden, "air");
+        setblock(world, hidden.north(), "air");
+        setblock(world, open, "air");
+        world.getConnection().waitForClientboundPackets();
+        context.waitTicks(3);
         enable(context, m, false);
         context.runOnClient(mc -> HypixelUtil.simulateLocation(null, null));
         log("chest solver ok");

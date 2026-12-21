@@ -122,6 +122,52 @@ class DigTest {
     }
 
     @Test
+    void lavaIsNoFloor() {
+        PathResult r = search(B, rule);
+        world.put(new BlockPos(3, 63, 0), Blocks.LAVA);
+        assertEquals(3, Digger.undercut(new Rock(), r.nodes(), 1));
+        assertFalse(Digger.rejoin(new Rock(), r.nodes(), 2).contains(new BlockPos(3, 64, 0)));
+    }
+
+    @Test
+    void severalBlocksInARowThatDoNotBreakMeanThatDiggingIsUseless() {
+        for (int round = 0; round < 2; round++) {
+            for (int i = 1; i < DigRule.MAX_FAILURES; i++) {
+                rule.failed(new BlockPos(round, 70 + i, 0));
+                assertFalse(rule.useless());
+            }
+            BlockPos dug = new BlockPos(round, 60, 0);
+            world.put(dug, Blocks.AIR);
+            rule.broke(dug, 0);
+            rule.check(new Rock(), DigRule.STAYS_GONE_MS);
+        }
+        for (int i = 0; i < DigRule.MAX_FAILURES; i++) {
+            rule.failed(new BlockPos(5, 70 + i, 0));
+        }
+        assertTrue(rule.useless());
+        assertTrue(rule.refused(new BlockPos(5, 70, 0)), "and the next search goes around it");
+    }
+
+    @Test
+    void aBlockThatComesBackIsNotDugAway() {
+        BlockPos p = new BlockPos(3, 64, 0);
+        world.put(p, Blocks.AIR);
+        rule.broke(p, 0);
+        rule.check(new Rock(), DigRule.STAYS_GONE_MS - 1);
+        assertEquals(0, rule.broken(), "too early to say");
+        assertFalse(rule.refused(p));
+        world.remove(p);
+        rule.check(new Rock(), DigRule.STAYS_GONE_MS);
+        assertEquals(0, rule.broken(), "no headway");
+        assertTrue(rule.refused(p));
+    }
+
+    @Test
+    void aProtectedBlockIsRefusedWhenItTurnsUpInTheWay() {
+        assertTrue(new DigRule(DigRule.HARD_STONE, () -> -1).except(A, B).refused(new BlockPos(10, 64, 0)));
+    }
+
+    @Test
     void aPathToWhereOneStandsIsFound() {
         PathResult r = search(A, rule);
         assertEquals(PathResult.Status.FOUND, r.status());

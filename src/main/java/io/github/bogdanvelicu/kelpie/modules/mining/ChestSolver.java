@@ -39,7 +39,7 @@ public class ChestSolver extends Module {
 
     @Override
     protected void onDisable() {
-        picker.stop();
+        picker.reset();
     }
 
     @Override

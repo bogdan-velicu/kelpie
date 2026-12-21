@@ -20,19 +20,25 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Picks the locks of the {@link TreasureChests} for a module: looks at the spot the particles show until the next one
  * comes up, and walks around the chest first when the spot is out of sight or too far. Call {@link #tick} every client
  * tick; it is busy while there is a chest it can do something about. A chest that shows nothing new for
- * {@value #GIVE_UP_MS} ms is left alone.
+ * {@value #GIVE_UP_MS} ms, counted from when it was reached, is left alone.
  */
 public final class ChestPicker {
     static final double REACH = 4.0;
     static final long GIVE_UP_MS = 15_000;
+    static final long LOOK_AGAIN_MS = 1_000;
+    /** A spot out of sight with no better place to stand is tried this long: the lock may count at a sharper angle. */
+    static final long BLIND_MS = 3_000;
+    static final long ASIDE_MS = 5_000;
     /** The spot has to be this far on the eyes' side of its face (blocks), else it is looked at along the wood. */
     static final double IN_FRONT = 0.25;
 
@@ -42,7 +48,20 @@ public final class ChestPicker {
     private Vec3 aimedAt;
     private PathExecutor walk;
     private final Set<BlockPos> tried = new HashSet<>();
+    /** What {@link #tried} is about: the lock and the side it is on. */
+    private String round;
+    /** When this chest was taken on, or the last walk around it ended (ms). */
+    private long takenAt;
+    /** When the spot was last in sight, or the lock changed (ms). */
+    private long blindSince;
+    /** No place to pick from was found: not searched again before this (ms). */
+    private long lookAgainAt;
     private final Set<BlockPos> givenUp = new HashSet<>();
+    /** Chests there is no way to, left for the others until a time (ms); {@code round} is what was tried. */
+    private record Aside(String round, long until) {
+    }
+
+    private final Map<BlockPos, Aside> aside = new HashMap<>();
 
     public ChestPicker(Module owner) {
         this.owner = owner;
@@ -68,31 +87,58 @@ public final class ChestPicker {
         List<ChestLock> all = TreasureChests.all();
         if (chest == null || !all.contains(chest)) {
             stop();
-            chest = all.stream().filter(c -> !givenUp.contains(c.pos)).filter(c -> distance(p, c) <= 16)
+            aside.keySet().removeIf(g -> all.stream().noneMatch(c -> c.pos.equals(g)));
+            chest = all.stream().filter(c -> free(c, now)).filter(c -> distance(p, c) <= 16)
                     .min(Comparator.comparingDouble(c -> distance(p, c))).orElse(null);
             if (chest == null) {
                 givenUp.removeIf(g -> all.stream().noneMatch(c -> c.pos.equals(g)));
                 return false;
             }
+            takenAt = now;
         }
-        if (chest.idle(now) > GIVE_UP_MS && walk == null) {
+        String r = round(chest);
+        if (!r.equals(round)) {
+            // Another lock, or it shows on another side: every place is worth a walk again, also from halfway to one.
+            round = r;
+            tried.clear();
+            lookAgainAt = 0;
+            Aside before = aside.get(chest.pos);
+            blindSince = before != null && before.round.equals(r) ? now - BLIND_MS - 1 : now; // tried in vain already
+            endWalk(now);
+        }
+        if (Math.min(chest.idle(now), now - takenAt) > GIVE_UP_MS && walk == null) {
             DebugLog.log("chest", "leaving the chest at " + chest.pos.toShortString() + ": nothing new for "
                     + GIVE_UP_MS / 1000 + " s, " + chest.picked() + " locks picked");
             givenUp.add(chest.pos);
             stop();
             return false;
         }
+        Vec3 look = chest.spot() != null ? chest.spot() : Vec3.atCenterOf(chest.pos);
+        boolean inView = inView(p.level(), p.getEyePosition(), chest);
+        if (walk != null && (walk.isDone() || inView)) {
+            endWalk(now);
+        }
+        if (walk == null && mayWalk && !inView && now >= lookAgainAt && !startWalk(p)) {
+            lookAgainAt = now + LOOK_AGAIN_MS;
+        }
+        if (inView || walk != null) {
+            blindSince = now;
+        }
+        if (walk == null && (p.getEyePosition().distanceTo(look) > REACH + 1 || now - blindSince > BLIND_MS)) {
+            // Too far or hidden, and no way to it: the camera and the pickaxe stay the player's, and its time does not run.
+            takenAt = now;
+            if (all.stream().anyMatch(c -> c != chest && free(c, now) && distance(p, c) <= 16)) {
+                aside.put(chest.pos, new Aside(r, now + ASIDE_MS)); // the others first
+                stop();
+            } else if (aim != null) {
+                aim.cancel();
+                aim = null;
+            }
+            return false;
+        }
         // The pickaxe in the player's hand would go on mining, now at whatever the camera turns past.
         InputManager.suppress(owner, InputKey.ATTACK, 2);
-        Vec3 look = chest.spot() != null ? chest.spot() : Vec3.atCenterOf(chest.pos);
         if (walk != null) {
-            if (!walk.isDone() && !inView(p.level(), p.getEyePosition(), chest)) {
-                return true;
-            }
-            walk.cancel();
-            walk = null;
-        }
-        if (mayWalk && !inView(p.level(), p.getEyePosition(), chest) && startWalk(p)) {
             return true;
         }
         if (aim == null || !aim.isActive() || aimedAt == null || aimedAt.distanceTo(look) > 0.02) {
@@ -100,6 +146,26 @@ public final class ChestPicker {
             aim = RotationManager.request(owner, RotationTarget.point(look), RotationManager.PRIORITY_AIM, turnSpeed);
         }
         return true;
+    }
+
+    /** Changes with every lock and with the side it shows on. */
+    static String round(ChestLock c) {
+        int[] side = c.side();
+        return c.picked() + "/" + c.restarts() + (side == null ? "" : " " + side[0] + "," + side[1]);
+    }
+
+    private void endWalk(long now) {
+        if (walk != null) {
+            walk.cancel();
+            walk = null;
+            takenAt = now;
+        }
+    }
+
+    /** Whether the chest may be taken on now. */
+    private boolean free(ChestLock c, long now) {
+        Aside a = aside.get(c.pos);
+        return !givenUp.contains(c.pos) && (a == null || now >= a.until);
     }
 
     private static double distance(LocalPlayer p, ChestLock c) {
@@ -160,6 +226,14 @@ public final class ChestPicker {
         }
         aimedAt = null;
         chest = null;
+        round = null;
         tried.clear();
+    }
+
+    /** {@link #stop}, and chests that were left alone get another try. */
+    public void reset() {
+        stop();
+        givenUp.clear();
+        aside.clear();
     }
 }
