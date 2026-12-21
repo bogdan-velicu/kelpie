@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Feeds world-time updates to {@link NetworkStats}, particle packets to
  * {@link io.github.bogdanvelicu.kelpie.util.event.ParticleListener}, and titles to
- * {@link TitleListener}.
+ * {@link TitleListener}, and block-breaking packets to {@link io.github.bogdanvelicu.kelpie.util.client.MiningTrace}.
  * Both handlers first bounce themselves from the network thread to the client thread (via
  * {@code PacketUtils.ensureRunningOnSameThread}, which throws on the network thread): TAIL runs
  * exactly once, on the client thread, and the HEAD particle hook skips the network-thread pass.
@@ -88,6 +88,43 @@ public abstract class ClientPacketListenerMixin {
         /*io.github.bogdanvelicu.kelpie.util.event.ParticleListener.fire(packet.getParticle().getType(), packet.getX(), packet.getY(),
                 packet.getZ(), packet.getCount());
         *///?}
+    }
+
+    /** Mining packets for {@link io.github.bogdanvelicu.kelpie.util.client.MiningTrace}, once, on the client thread, before applied. */
+    private static void kelpie$trace(net.minecraft.network.protocol.Packet<?> packet) {
+        if (Minecraft.getInstance().packetProcessor().isSameThread()) {
+            io.github.bogdanvelicu.kelpie.util.client.MiningTrace.onReceive(packet);
+        }
+    }
+
+    @Inject(method = "handleBlockDestruction", at = @At("HEAD"))
+    private void kelpie$traceBlockDestruction(net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket packet, CallbackInfo ci) {
+        kelpie$trace(packet);
+    }
+
+    @Inject(method = "handleBlockUpdate", at = @At("HEAD"))
+    private void kelpie$traceBlockUpdate(net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
+        kelpie$trace(packet);
+    }
+
+    @Inject(method = "handleBlockChangedAck", at = @At("HEAD"))
+    private void kelpie$traceBlockChangedAck(net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket packet, CallbackInfo ci) {
+        kelpie$trace(packet);
+    }
+
+    @Inject(method = "handleUpdateAttributes", at = @At("HEAD"))
+    private void kelpie$traceUpdateAttributes(net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket packet, CallbackInfo ci) {
+        kelpie$trace(packet);
+    }
+
+    @Inject(method = "handleUpdateMobEffect", at = @At("HEAD"))
+    private void kelpie$traceUpdateMobEffect(net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket packet, CallbackInfo ci) {
+        kelpie$trace(packet);
+    }
+
+    @Inject(method = "handleContainerSetSlot", at = @At("HEAD"))
+    private void kelpie$traceContainerSetSlot(net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket packet, CallbackInfo ci) {
+        kelpie$trace(packet);
     }
 
     @Inject(method = "setTitleText", at = @At("TAIL"))

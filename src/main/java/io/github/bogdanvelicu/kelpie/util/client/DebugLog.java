@@ -47,6 +47,7 @@ public final class DebugLog {
                 BUFFER.removeFirst();
             }
         }
+        ActionRecorder.event(source, message);
         if (!fileBroken) {
             WRITER.execute(() -> append(line));
         }

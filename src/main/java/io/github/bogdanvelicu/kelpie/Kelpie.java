@@ -58,6 +58,7 @@ public class Kelpie implements ClientModInitializer {
 
         // Actuation framework (input/rotation/path/world): start-of-tick input before vanilla reads it.
         Actuation.init();
+        io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.init();
         io.github.bogdanvelicu.kelpie.util.client.AutoJoin.init();
 
         // Drive per-tick dispatch + keybind polling from the Fabric client-tick event.
@@ -68,6 +69,7 @@ public class Kelpie implements ClientModInitializer {
             Actuation.endTick(); // rotation manager applies this tick's turn after modules requested it
             Render3D.snapshotTick(); // capture this tick's shapes; submitted every frame by the HUD callback
             KeybindManager.tick();
+            io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.tick();
         });
 
         // Persist once more on a clean shutdown.

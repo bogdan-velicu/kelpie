@@ -1,5 +1,6 @@
 {
   "key.kelpie.open_menu": "Open ClickGUI",
+  "key.kelpie.save_bug_report": "Save Bug Report",
   "key.category.kelpie.modules": "Kelpie",
   "key.kelpie.debug_log_hud": "Toggle Debug Log HUD",
   "key.kelpie.rotation_debug_hud": "Toggle Rotation Debug HUD"

@@ -102,6 +102,8 @@ public abstract class Module {
             } finally {
                 // Release contract: every key, sequence, rotation and path walk this module owns ends now.
                 io.github.bogdanvelicu.kelpie.util.input.Actuation.onModuleDisabled(this);
+                // ...and so does whatever it was trying (outcome records).
+                io.github.bogdanvelicu.kelpie.util.feedback.Attempts.abandonOwnedBy(getName());
             }
         }
         fireChanged();
