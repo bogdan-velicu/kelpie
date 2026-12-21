@@ -1,0 +1,32 @@
+pluginManagement {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        maven {
+            name = 'KikuGie'
+            url = 'https://maven.kikugie.dev/releases'
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id 'dev.kikugie.stonecutter' version '0.10.1'
+}
+
+stonecutter {
+    // Stonecutter defaults to the Kotlin DSL; switch it to Groovy and a shared build.gradle.
+    kotlinController = false
+    centralScript = 'build.gradle'
+
+    create(rootProject) {
+        // Supported Minecraft versions (multi-version via one shared source tree).
+        versions '26.2', '26.4'
+        vcsVersion = '26.4'
+    }
+}
+
+rootProject.name = 'kelpie'

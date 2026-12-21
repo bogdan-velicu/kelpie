@@ -1,0 +1,253 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19-SNAPSHOT'
+    // Required for Fabric Loom to work correctly under Stonecutter's multi-project model.
+    id 'dev.kikugie.loom-back-compat' version '0.4.3'
+    id 'java'
+}
+
+def mc = stonecutter.current.version
+
+// Fabric API build per Minecraft version.
+def fabricApiByMc = [
+    '26.2': '0.161.2+26.2',
+    '26.4': '0.169.4+26.4.1',
+]
+
+version = "${property('mod.version')}+mc${mc}"
+group = property('maven_group')
+base.archivesName = "${property('mod.id')}"
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // MC 26.x ships non-obfuscated (no client_mappings published), so no `mappings` line —
+    // confirmed against Fabric's own 26.4 example mod. Loom 1.19+ handles this.
+    minecraft "com.mojang:minecraft:${mc}"
+    implementation "net.fabricmc:fabric-loader:${property('deps.fabric_loader')}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiByMc[mc]}"
+
+    // Fast tests (src/test): plain JUnit with Minecraft's classes and registries but no game window.
+    testImplementation "net.fabricmc:fabric-loader-junit:${property('deps.fabric_loader')}"
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// `./gradlew :26.2:test`: the fast tier, seconds, no game. Logic that does not need ticks, rendering or a server goes
+// here; src/gametest keeps what has to play for real.
+test {
+    useJUnitPlatform()
+    // -PwalkDetail prints each failed simulated walk's path and track (WalkSimTest)
+    if (project.hasProperty('walkDetail')) {
+        systemProperty 'kelpie.walkDetail', 'true'
+    }
+    // -PwalkTrace="x, y, z" prints every tick of the simulated walk starting there
+    if (project.hasProperty('walkTrace')) {
+        systemProperty 'kelpie.walkTrace', project.property('walkTrace')
+    }
+    // -PminesCache=<folder with r.*.mca> and -Pruns=<folder of recorded runs>: the map and runs the walking tests read
+    if (project.hasProperty('minesCache')) {
+        systemProperty 'kelpie.minesCache', project.property('minesCache')
+    }
+    if (project.hasProperty('runs')) {
+        systemProperty 'kelpie.runs', project.property('runs')
+    }
+    // -PzoneSeed=<folder of bug reports> rewrites the shipped Mines zone map from them (ZoneSeedTool)
+    if (project.hasProperty('zoneSeed')) {
+        systemProperty 'kelpie.zoneSeed', project.property('zoneSeed')
+        systemProperty 'kelpie.zoneSeedOut', rootProject.file('src/main/resources/assets/kelpie/zones/dwarven_mines.zones').absolutePath
+    }
+    // -Preplay=<bug report> replays it in the simulator (ReportReplayTest); with -PreplayName=<name> it is also cut
+    // into a fixture under src/test/resources/replays (player names and chat left out), to keep as a regression case
+    if (project.hasProperty('replay')) {
+        systemProperty 'kelpie.replay', project.property('replay')
+        systemProperty 'kelpie.replayOut', rootProject.file('src/test/resources/replays').absolutePath
+    }
+    if (project.hasProperty('replayName')) {
+        systemProperty 'kelpie.replayName', project.property('replayName')
+    }
+    testLogging {
+        events 'failed'
+        showStandardStreams = true
+        exceptionFormat 'full'
+    }
+}
+
+// Client gametests (src/gametest): `./gradlew :26.x:runClientGameTest` loads a real singleplayer
+// world and runs every suite. Needs a display. Run a subset with -Psuites=mining,clickgui (names in
+// gametest/Suites.java).
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'kelpie_gametest'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+    // Every gametest run is a first launch: the mod's folder in the run directory starts empty
+    // (FrameworkGameTest.firstLaunchWritesDefaults checks what the mod writes).
+    doFirst {
+        def dir = new File(workingDir, 'Kelpie')
+        if (dir.isDirectory() && workingDir.name == 'clientGameTest') {
+            project.delete(dir)
+        }
+    }
+    if (project.hasProperty('suites')) {
+        jvmArgs "-Dkelpie.suites=${project.property('suites')}"
+    }
+    // -Pquick: skip the slow parts (the Mines suite's two long walks); the full run before a PR leaves it off.
+    if (project.hasProperty('quick')) {
+        jvmArgs "-Dkelpie.quick=true"
+    }
+    // The Mines suite reuses its navigation graph while the map, the path classes and the settings are unchanged;
+    // -PrebuildGraph builds it anyway.
+    // -Pspeed=4: run the suites 4x faster than real time (client, server and the mod's clock together).
+    if (project.hasProperty('speed')) {
+        jvmArgs "-Dkelpie.speed=${project.property('speed')}"
+    }
+    if (project.hasProperty('rebuildGraph')) {
+        jvmArgs "-Dkelpie.rebuildGraph=true"
+    }
+    // The "mines" suite loads a Bobby cache of the Dwarven Mines (default: the Prism instance's); see MinesGameTest.
+    jvmArgs "-Dkelpie.projectDir=${rootProject.projectDir}"
+    if (project.hasProperty('minesCache')) {
+        jvmArgs "-Dkelpie.minesCache=${project.property('minesCache')}"
+    }
+}
+
+// Dev bridge (docs/DEV_BRIDGE.md): the localhost API lives in its own source set (src/devbridge) and is part of
+// the mod jar, the dev runs and the gametest runs only with -Pdevbridge. A normal build has no trace of it; the
+// client entrypoint loads it by name when present (Kelpie.loadDevBridge).
+// `./gradlew :26.4:runClient -Pdevbridge` (optionally -Pdevbridge.port=25599) also turns it on at runtime.
+def withDevBridge = project.hasProperty('devbridge')
+
+sourceSets.create('devbridge')
+if (withDevBridge) {
+    // Make the bridge part of the mod for Knot (same classloader and transformations as the rest of the mod), not a
+    // bare classpath entry in the parent loader.
+    loom.mods.configureEach {
+        if (it.modSourceSets.get().contains(sourceSets.main)) {
+            sourceSet sourceSets.named('devbridge').get()
+        }
+    }
+}
+afterEvaluate {
+    def gametest = sourceSets.findByName('gametest')
+    sourceSets.named('devbridge').get().compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    if (gametest != null) {
+        sourceSets.named('devbridge').get().compileClasspath += gametest.output + gametest.compileClasspath
+    }
+    if (withDevBridge) {
+        sourceSets.main.runtimeClasspath += sourceSets.named('devbridge').get().output
+        if (gametest != null) {
+            gametest.runtimeClasspath += sourceSets.named('devbridge').get().output
+        }
+    }
+}
+// Keep the bridge compiling even in builds that do not ship it.
+tasks.named('check') { dependsOn tasks.named('compileDevbridgeJava') }
+tasks.named('jar') {
+    from(rootProject.files('LICENSE', 'THIRD_PARTY.md')) { into 'META-INF' }
+    from(rootProject.file('licenses')) { into 'META-INF/licenses' }
+    if (withDevBridge) {
+        from sourceSets.named('devbridge').get().output
+        archiveClassifier = 'devbridge' // never mistaken for a release jar
+    }
+}
+tasks.matching { it.name == 'runClient' }.configureEach {
+    if (withDevBridge) {
+        jvmArgs '-Dkelpie.devbridge=true'
+        if (project.hasProperty('devbridge.port')) {
+            jvmArgs "-Dkelpie.devbridge.port=${project.property('devbridge.port')}"
+        }
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = 'UTF-8'
+    // All lint checks on, except: this-escape (every module registers its settings from field
+    // initialisers by design), classfile (noise from dependency jars), processing/serial (n/a).
+    it.options.compilerArgs += ['-Xlint:all', '-Xlint:-this-escape', '-Xlint:-classfile',
+                                '-Xlint:-processing', '-Xlint:-serial']
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'minecraft', mc
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version, 'minecraft': mc
+    }
+}
+
+// The gametest mod lists DevBridgeGameTest (src/devbridge) only when the bridge is built in.
+afterEvaluate {
+    tasks.matching { it.name == 'processGametestResources' }.configureEach {
+        // NOTE: the class name below must follow package renames (also in Kelpie.loadDevBridge).
+        def entry = withDevBridge ? ',\n      "io.github.bogdanvelicu.kelpie.gametest.DevBridgeGameTest"' : ''
+        inputs.property 'devbridgeTest', entry
+        filesMatching('fabric.mod.json') {
+            expand 'devbridgeTest': entry
+        }
+    }
+}
+
+
+// `./gradlew :26.2:play`: builds the mod, copies it into the Prism instance (default "26.2 Fabric") and starts that
+// instance, so a change goes straight to testing. Refuses while Minecraft is running: Windows locks the jar.
+// -Pprism.instance="Other Name" picks another instance. The game joins Hypixel (-Pprism.server=<address> for
+// another server, -Pprism.server= for none) and, through a one-time note the mod reads (util/client/AutoJoin), goes
+// on into SkyBlock.
+if (mc == '26.2') {
+    tasks.register('play') {
+        group = 'kelpie'
+        description = 'Install the mod into the Prism instance and launch it.'
+        dependsOn tasks.named('jar')
+        doLast {
+            def instance = project.findProperty('prism.instance') ?: '26.2 Fabric'
+            def appData = System.getenv('APPDATA')
+            def exe = new File(System.getenv('LOCALAPPDATA'), 'Programs/PrismLauncher/prismlauncher.exe')
+            def mods = new File(appData, "PrismLauncher/instances/${instance}/minecraft/mods")
+            if (!mods.isDirectory()) {
+                throw new GradleException("No Prism instance at ${mods.parentFile.parentFile}")
+            }
+            def running = ['tasklist', '/FI', 'IMAGENAME eq javaw.exe', '/V'].execute().text
+            if (running.toLowerCase().contains('minecraft')) {
+                throw new GradleException('Minecraft is running: close it first (Windows locks the mod jar).')
+            }
+            def jar = tasks.named('jar').get().archiveFile.get().asFile
+            def target = new File(mods, jar.name)
+            java.nio.file.Files.copy(jar.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            if (target.bytes != jar.bytes) {
+                throw new GradleException("Copy of ${jar.name} does not match the build")
+            }
+            println "Installed ${jar.name} into ${instance}"
+            def server = project.hasProperty('prism.server') ? project.property('prism.server').toString() : 'hypixel.net' // the saved server entry (resource packs accepted); an address not in the list prompts for them
+            def command = [exe.path, '--launch', instance]
+            if (!server.isEmpty()) {
+                command += ['--server', server]
+                if (server.toLowerCase().contains('hypixel.net')) {
+                    // The mod reads (and deletes) this once on joining Hypixel, and goes on into SkyBlock.
+                    def note = new File(mods.parentFile, 'Kelpie/autojoin-skyblock')
+                    note.parentFile.mkdirs()
+                    note.text = new Date().toString()
+                }
+            }
+            // Prism logs to stdout: a pipe nobody reads fills up (~4 KB) and blocks it mid-start, so its output goes nowhere.
+            new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            println "Launching ${instance}" + (server.isEmpty() ? '' : " (joining ${server})")
+        }
+    }
+}

@@ -1,0 +1,10 @@
+// Active version: controls which version the shared src/ is linked against for
+// ./gradlew build and IDE work. Switch with the generated "Set active project to ..." tasks.
+stonecutter.active '26.4'
+
+// `./gradlew chiseledBuild` builds every declared version (aggregates each node's build task).
+tasks.register('chiseledBuild') {
+    group = 'build'
+    description = 'Builds all declared Minecraft versions.'
+    dependsOn stonecutter.tasks.named('build')
+}

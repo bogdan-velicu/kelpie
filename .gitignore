@@ -1,0 +1,32 @@
+# Build output (root and per-version Stonecutter nodes)
+.gradle/
+build/
+**/build/
+**/.gradle/
+run/
+*.class
+build.log
+
+# Per-version Stonecutter nodes: builds, run folders and what the game writes there
+versions/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.zed/
+*.ipr
+*.iws
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Eclipse/loom build output
+bin/
+
+# Local state of AI tools
+.claude/worktrees/
+.claude/settings.local.json
+.superpowers/

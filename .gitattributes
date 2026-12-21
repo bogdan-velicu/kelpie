@@ -1,0 +1,7 @@
+.gitattributes text eol=lf
+# Scripts that run on Linux need LF endings whatever the checkout's autocrlf says.
+gradlew text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.bat text eol=crlf

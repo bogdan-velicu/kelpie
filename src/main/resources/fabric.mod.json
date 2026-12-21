@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "kelpie",
+  "version": "${version}",
+  "name": "Kelpie",
+  "description": "Automates Hypixel SkyBlock tasks, built around a tested pathfinder, a shared input and aiming layer, and bug reports that can be replayed.",
+  "authors": ["bogdan-velicu"],
+  "contact": {
+    "sources": "https://github.com/bogdan-velicu/kelpie",
+    "issues": "https://github.com/bogdan-velicu/kelpie/issues"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "assets/kelpie/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.bogdanvelicu.kelpie.Kelpie"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~${minecraft}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
