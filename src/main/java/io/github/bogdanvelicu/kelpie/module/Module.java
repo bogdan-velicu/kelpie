@@ -97,7 +97,12 @@ public abstract class Module {
         if (enabled) {
             onEnable();
         } else {
-            onDisable();
+            try {
+                onDisable();
+            } finally {
+                // Release contract: every key, sequence, rotation and path walk this module owns ends now.
+                io.github.bogdanvelicu.kelpie.util.input.Actuation.onModuleDisabled(this);
+            }
         }
         fireChanged();
     }

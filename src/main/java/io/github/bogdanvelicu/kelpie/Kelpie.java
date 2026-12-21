@@ -4,9 +4,14 @@ import io.github.bogdanvelicu.kelpie.config.ConfigManager;
 import io.github.bogdanvelicu.kelpie.config.KeybindManager;
 import io.github.bogdanvelicu.kelpie.module.ModuleManager;
 import io.github.bogdanvelicu.kelpie.module.ModuleRegistry;
+import io.github.bogdanvelicu.kelpie.util.client.NetworkStats;
 import io.github.bogdanvelicu.kelpie.util.client.Scheduler;
 import io.github.bogdanvelicu.kelpie.util.client.ServerTickUtil;
+import io.github.bogdanvelicu.kelpie.util.event.ChatListener;
 import io.github.bogdanvelicu.kelpie.util.hud.HudManager;
+import io.github.bogdanvelicu.kelpie.util.input.Actuation;
+import io.github.bogdanvelicu.kelpie.util.render.Render3D;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -25,11 +30,25 @@ public class Kelpie implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // Framework services the modules build on: incoming-chat dispatch must be
+        // wired before modules register their listeners.
+        ChatListener.init();
+        // Mana from the actionbar (teleport travel checks it).
+        io.github.bogdanvelicu.kelpie.util.hypixel.ManaTracker.init();
+        io.github.bogdanvelicu.kelpie.util.hypixel.MiningEvents.init();
+        // Connection health (packet timestamps, server TPS) starts fresh on every join.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> NetworkStats.reset());
+
+        // Chat for enabled modules (Module#onChat), after the util trackers above so they see each line first.
+        ChatListener.register(ModuleManager::dispatchChat);
+
         // Register every module (see ModuleRegistry).
         ModuleRegistry.registerAll();
 
         // Register HUD components for any module that draws on-screen.
         HudManager.registerAll(ModuleManager.getModules());
+        // Drives world-space render: re-submits the tick's shapes every frame (see Render3D).
+        HudManager.registerFrameCallback("render3d_driver", Render3D::submitFrame);
 
         // Register a toggle keybinding (unbound by default) for each module.
         KeybindManager.init(ModuleManager.getModules());
@@ -37,11 +56,17 @@ public class Kelpie implements ClientModInitializer {
         // Load saved enabled-state / settings, then auto-save on any later change.
         ConfigManager.init();
 
+        // Actuation framework (input/rotation/path/world): start-of-tick input before vanilla reads it.
+        Actuation.init();
+        io.github.bogdanvelicu.kelpie.util.client.AutoJoin.init();
+
         // Drive per-tick dispatch + keybind polling from the Fabric client-tick event.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             ServerTickUtil.tick(); // advance the shared timer clock before modules read it
             Scheduler.tick();
             ModuleManager.tickAll();
+            Actuation.endTick(); // rotation manager applies this tick's turn after modules requested it
+            Render3D.snapshotTick(); // capture this tick's shapes; submitted every frame by the HUD callback
             KeybindManager.tick();
         });
 

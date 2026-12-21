@@ -4,7 +4,26 @@
   "package": "io.github.bogdanvelicu.kelpie.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "KeyMappingAccessor"
+    "CameraMixin",
+    "MinecraftAttackMixin",
+    "MinecraftBehindScreenMixin",
+    "ClientLevelMixin",
+    "ClientPacketListenerMixin",
+    "ConnectionMixin",
+    "EntityRendererMixin",
+    "BossHealthOverlayAccessor",
+    "GameRendererMixin",
+    "GuiSetScreenMixin",
+    "KeyMappingAccessor",
+    "LocalPlayerAccessor",
+    "KeyMappingSetMixin",
+    "KeyboardInputMixin",
+    "LevelChunkMixin",
+    "LevelExtractorMixin",
+    "MinecraftUseItemMixin",
+    "MouseHandlerMixin",
+    "MultiPlayerGameModeMixin",
+    "ServerTeleportMixin"
   ],
   "injectors": {
     "defaultRequire": 1
