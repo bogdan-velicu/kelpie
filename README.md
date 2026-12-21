@@ -12,7 +12,20 @@ input and aiming layer, and bug reports that can be replayed.
 
 ## Clips
 
-Clips coming.
+**Dwarven Commissions Macro**
+
+| Mining | Travelling | Fighting |
+|:---:|:---:|:---:|
+| <img src="docs/media/clips/mining.webp" alt="The macro mining one block of mithril and titanium after another" width="260"> | <img src="docs/media/clips/travel.webp" alt="The macro crossing the Dwarven Mines with Aspect of the Void teleports" width="260"> | <img src="docs/media/clips/combat.webp" alt="The macro killing Glacite Walkers one after another" width="260"> |
+
+**Auto Experiments**
+
+| Chronomatron | Ultrasequencer | Superpairs |
+|:---:|:---:|:---:|
+| <img src="docs/media/clips/chronomatron.webp" alt="Chronomatron rounds 11 and 12 being repeated" width="260"> | <img src="docs/media/clips/ultrasequencer.webp" alt="Two Ultrasequencer rounds with seven and eight numbers" width="260"> | <img src="docs/media/clips/superpairs.webp" alt="A game of Superpairs from the first tile to the end" width="260"> |
+
+The commission and Ultrasequencer clips run at normal speed. In Chronomatron the part where the game shows the pattern is
+sped up, and all of Superpairs is. The green highlight comes from another mod.
 
 ## What's in it
 
