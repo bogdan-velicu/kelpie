@@ -11,7 +11,8 @@ For anything bigger than a fix, open an issue first so the work is not wasted. A
 
 1. Fork the repository and make a branch from the newest `main` ([names](#branches)).
 2. Make one change per pull request. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where code goes,
-   [docs/AUTHORING.md](docs/AUTHORING.md) how to write a module.
+   [docs/AUTHORING.md](docs/AUTHORING.md) how to write a module, and [docs/RECORDING.md](docs/RECORDING.md) how to record real
+   play to build it from.
 3. A bug fix comes with a test that fails without it: a replay or a unit test where that is possible.
 4. Run the build gate, `./gradlew chiseledBuild`, and the game test suites for the area you touched
    ([TESTING.md](TESTING.md)). It needs a Java 25 JDK. If you changed a macro, play it.
