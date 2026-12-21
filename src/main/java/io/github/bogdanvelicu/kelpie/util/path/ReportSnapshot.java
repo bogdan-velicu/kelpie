@@ -19,7 +19,7 @@ import java.util.Map;
  *
  * <p>Sections, after the human-readable ones:
  * <pre>
- * == replay: stats ==      stats: movement speed 0.12345, jump boost 4
+ * == replay: stats ==      stats: movement speed 0.12345, jump boost 4, step height 0.60
  * == replay: path ==       goal ..., then one "x y z MOVE" line per node
  * == replay: blocks ==     box x0 y0 z0 x1 y1 z1; "p i state" palette lines; "r y z i*n i*n ..." rows along x
  * </pre>
@@ -47,11 +47,11 @@ public final class ReportSnapshot {
         lastPathAt = System.currentTimeMillis();
     }
 
-    /** The movement stats line (also used by waypoint runs): speed without the sprint modifier, jump boost level. */
+    /** The movement stats line (also used by waypoint runs): speed without the sprint modifier, jump boost level, step height. */
     public static String stats(LocalPlayer p) {
         MoveSim.Stats stats = PathExecutor.stats(p);
-        return String.format(Locale.ROOT, "stats: movement speed %.5f, jump boost %d", stats.speed(),
-                stats.jumpBoost());
+        return String.format(Locale.ROOT, "stats: movement speed %.5f, jump boost %d, step height %.2f", stats.speed(),
+                stats.jumpBoost(), stats.stepHeight());
     }
 
     /** The replay sections for a report written now. */

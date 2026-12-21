@@ -30,14 +30,20 @@ public final class MoveSim {
         public static final Keys NONE = new Keys(false, false, false, false, false, false, false);
     }
 
-    /** The player's movement stats: the movement speed attribute without sprinting, and jump boost (0 = none). */
-    public record Stats(double speed, int jumpBoost) {
+    /**
+     * The player's movement stats: the movement speed attribute without sprinting, jump boost (0 = none), and how high
+     * they step up without a jump (0.6, more with the Autostep Talisman).
+     */
+    public record Stats(double speed, int jumpBoost, float stepHeight) {
         public static final Stats VANILLA = new Stats(0.1, 0);
+
+        public Stats(double speed, int jumpBoost) {
+            this(speed, jumpBoost, PathSettings.STEP_HEIGHT);
+        }
     }
 
     private static final double WIDTH = 0.6;
     private static final double HEIGHT = 1.8;
-    private static final float STEP = 0.6F;
     private static final double GRAVITY = 0.08;
     private static final float JUMP = 0.42F;
 
@@ -250,12 +256,12 @@ public final class MoveSim {
         boolean groundAfter = yc && movement.y < 0.0;
         if ((groundAfter || onGround) && (xc || zc)) {
             AABB grounded = groundAfter ? box.move(0.0, step.y, 0.0) : box;
-            AABB stepBox = grounded.expandTowards(movement.x, STEP, movement.z);
+            AABB stepBox = grounded.expandTowards(movement.x, stats.stepHeight, movement.z);
             if (!groundAfter) {
                 stepBox = stepBox.expandTowards(0.0, -1.0E-5F, 0.0);
             }
             List<VoxelShape> colliders = collisions(stepBox);
-            for (float h : stepHeights(grounded, colliders, (float) step.y)) {
+            for (float h : stepHeights(grounded, colliders, stats.stepHeight, (float) step.y)) {
                 Vec3 up = collideWith(new Vec3(movement.x, h, movement.z), grounded, colliders);
                 if (up.horizontalDistanceSqr() > step.horizontalDistanceSqr()) {
                     return up.subtract(0.0, box.minY - grounded.minY, 0.0);
@@ -265,13 +271,13 @@ public final class MoveSim {
         return step;
     }
 
-    private static float[] stepHeights(AABB box, List<VoxelShape> colliders, float skip) {
+    private static float[] stepHeights(AABB box, List<VoxelShape> colliders, float highest, float skip) {
         it.unimi.dsi.fastutil.floats.FloatSet set = new it.unimi.dsi.fastutil.floats.FloatArraySet(4);
         for (VoxelShape c : colliders) {
             for (double coord : c.getCoords(Direction.Axis.Y)) {
                 float rel = (float) (coord - box.minY);
                 if (!(rel < 0.0F) && rel != skip) {
-                    if (rel > STEP) {
+                    if (rel > highest) {
                         break;
                     }
                     set.add(rel);

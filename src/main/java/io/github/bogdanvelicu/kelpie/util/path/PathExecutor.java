@@ -301,7 +301,7 @@ public final class PathExecutor {
             mend.cancel(false);
             mend = null;
         }
-        applyBoost();
+        applyMovement();
         retargetSearch = Pathfinder.findAsync(start, newGoal, settings);
     }
 
@@ -402,7 +402,11 @@ public final class PathExecutor {
         return settings.teleport && AreaRules.abilitiesWork();
     }
 
-    private void applyBoost() {
+    private void applyMovement() {
+        LocalPlayer self = Minecraft.getInstance().player;
+        if (self != null) {
+            settings.stepHeight(self.maxUpStep());
+        }
         if (settings.useJumpBoost) {
             settings.applyJumpBoost(jumpBoost());
         }
@@ -484,7 +488,7 @@ public final class PathExecutor {
             return;
         }
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "floor gone at " + path.get(gap).pos().toShortString() + ", mending");
-        applyBoost();
+        applyMovement();
         PathSettings s = settings.copy().allowPartial(false).maxNodes(20_000).timeoutMs(500);
         s.horizontalMargin = 8;
         s.verticalMargin = 8;
@@ -509,7 +513,7 @@ public final class PathExecutor {
         state = State.SEARCHING;
         releaseMovement();
         Digger.stop(this);
-        applyBoost();
+        applyMovement();
         if (startDirect(start)) {
             return;
         }
@@ -1905,14 +1909,15 @@ public final class PathExecutor {
         return null;
     }
 
-    /** The player's speed as the server set it, without the sprint bonus, and Jump Boost level (0 = none). */
+    /** The player's speed as the server set it, without the sprint bonus, Jump Boost level (0 = none) and step height. */
     static MoveSim.Stats stats(LocalPlayer p) {
         double speed = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
         if (p.isSprinting()) {
             speed /= 1.3; // the sprint modifier multiplies the total
         }
         var jump = p.getEffect(net.minecraft.world.effect.MobEffects.JUMP_BOOST);
-        return new MoveSim.Stats(speed, jump == null || !AreaRules.jumpBoostWorks() ? 0 : jump.getAmplifier() + 1);
+        return new MoveSim.Stats(speed, jump == null || !AreaRules.jumpBoostWorks() ? 0 : jump.getAmplifier() + 1,
+                p.maxUpStep());
     }
 
     private static WalkSteer.Body body(LocalPlayer p) {

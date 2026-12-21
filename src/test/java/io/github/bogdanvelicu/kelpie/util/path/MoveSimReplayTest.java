@@ -53,9 +53,10 @@ class MoveSimReplayTest {
     static MoveSim.Stats recordedStats(Path run) throws IOException {
         for (String line : Files.readAllLines(run)) {
             java.util.regex.Matcher m = java.util.regex.Pattern
-                    .compile("^stats: movement speed ([0-9.]+), jump boost (\\d+)").matcher(line);
+                    .compile("^stats: movement speed ([0-9.]+), jump boost (\\d+)(?:, step height ([0-9.]+))?").matcher(line);
             if (m.find()) {
-                return new MoveSim.Stats(Double.parseDouble(m.group(1)), Integer.parseInt(m.group(2)));
+                return new MoveSim.Stats(Double.parseDouble(m.group(1)), Integer.parseInt(m.group(2)),
+                        m.group(3) == null ? PathSettings.STEP_HEIGHT : Float.parseFloat(m.group(3)));
             }
         }
         return null;

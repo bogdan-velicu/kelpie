@@ -172,7 +172,8 @@ Goals (feet positions): `Goal.block(pos)`, `Goal.near(pos, radius)` (Chebyshev r
 
 Movement model: walk, diagonal (never cuts corners), one-block step-ups (jump), drops up to
 `maxFall` (3), one-block gap jumps, swimming. With Jump Boost on the player, higher ledges and deeper drops are allowed
-(`useJumpBoost(false)` turns that off). Costs: water `+3`, danger blocks (fire, magma, cactus,
+(`useJumpBoost(false)` turns that off). A rise up to the player's step height is walked up without a jump: slabs, and
+whole blocks with an Autostep Talisman. Costs: water `+3`, danger blocks (fire, magma, cactus,
 berry bush, campfire, wither rose, dripstone, cobweb, powder snow) `+10`, lava forbidden unless
 `allowLava`. Limits: `maxNodes` (150k), `timeoutMs` (2000), region `maxRange` (400) plus margins.
 Not modelled: ladders/vines, doors, parkour beyond one-block gaps, placing blocks, flight. Blocks are

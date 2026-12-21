@@ -22,6 +22,8 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 - Faction Quests: shows your Crimson Isle daily faction quests, what each needs, and where the miniboss, Dojo and Kuudra
   ones are done.
 - Recordings and bug reports keep the tab list's widgets, such as quests and commissions, with every player name left out.
+- The pathfinder uses the Autostep Talisman: whole blocks are walked up without a jump.
+- Bumping into a slab or another low step no longer makes the player jump.
 
 ## [0.1.0] - Unreleased
 
