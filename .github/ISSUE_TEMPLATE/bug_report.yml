@@ -1,0 +1,57 @@
+name: Bug report
+description: Something does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Kelpie can save a report that helps a lot. Right after the problem, press your **Save Bug Report** key or type `/kelpie bug <what went wrong>`.
+        The file is in the `Kelpie/bugs` folder of your game directory (`Kelpie/bugs/auto` for the ones Kelpie saved by itself).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you were doing, what went wrong, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Module
+      placeholder: Dwarven Commissions Macro
+  - type: input
+    id: kelpie
+    attributes:
+      label: Kelpie version
+      description: It is in the name of the jar.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: minecraft
+    attributes:
+      label: Minecraft version
+      options:
+        - "26.2"
+        - "26.4"
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report file
+      description: |
+        Reports contain chat. Open the file in a text editor and remove player names (yours too) and private messages, then drag it in here.
+        Leave the "== replay" sections as they are. For a crash, attach the crash report or `logs/latest.log`, with names removed as well.
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: The other mods you use, if any.
+  - type: checkboxes
+    id: names
+    attributes:
+      label: Before you send it
+      options:
+        - label: I removed player names and private messages from everything I attached.
+          required: true

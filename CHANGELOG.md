@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to Kelpie. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIBUTING.md](CONTRIBUTING.md#versions).
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+First public release, alpha, for Minecraft 26.2 and 26.4. The [README](README.md#whats-in-it) says which parts have been
+played on Hypixel and which have only been tested in simulation.
+
+### Added
+
+- Commissions: a macro for the Dwarven Mines that mines, hunts the commission's mob, claims with the Royal Pigeon or at the
+  nearest Emissary, and joins Raffles.
+- Mining Macro: mines a chosen ore in place, on foot or along a saved route, with pickaxe ability support. Between
+  the spots of a route it walks, or teleports with an Aspect of the End or Void, and it can mine the whole vein at each spot.
+- Chest Solver: opens the treasure chests you uncover while mining in the Crystal Hollows by looking at each spot of the lock.
+- Nucleus Route: `/kelpie nucleus` takes you to the Crystal Nucleus from anywhere in the Crystal Hollows, through the caves
+  and, where that is shorter, by digging through hard stone.
+- Travel: a pathfinder that uses Jump Boost, teleporting with an Aspect of the End or Void, and a
+  navigation graph and zone map of the Dwarven Mines. It plays drops and jumps through at your current speed first, so
+  it lands on the block below an edge instead of overshooting it.
+- Saved routes, made and edited with `/kelpie routes`; every change is saved at once.
+- Experimentation Table: solvers for Chronomatron, Ultrasequencer and Superpairs, and Auto Experiments to run the table.
+- Free Cam and Free Look.
+- NPC Finder: `/kelpie findnpc <name>` marks an NPC and walks you there, however far away on the island it is. It comes with
+  the positions of over 500 NPCs, which can be out of date, and remembers the ones you come near, also on your own island.
+- Debug HUDs for the log, the pathfinder and aiming.
+- ClickGUI with three layouts, editable themes, search, and key binds with Ctrl, Shift and Alt.
+- Bug reports with `/kelpie bug` or a key, saved on your computer, which can be replayed in the walking simulator.
+  Reports are also saved automatically when a walk fails or a commission stalls.
+- Outcome records of walks and commissions, summed up by `/kelpie stats`.
+
+[Unreleased]: https://github.com/bogdan-velicu/kelpie/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/bogdan-velicu/kelpie/releases/tag/v0.1.0
