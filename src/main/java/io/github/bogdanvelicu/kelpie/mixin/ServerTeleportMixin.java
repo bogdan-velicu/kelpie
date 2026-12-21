@@ -21,6 +21,7 @@ public abstract class ServerTeleportMixin {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             ServerTeleports.fire(mc.player.position());
+            io.github.bogdanvelicu.kelpie.util.client.WaypointRun.onServerMove(mc.player);
         }
     }
 }

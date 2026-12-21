@@ -10,10 +10,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Tells the recorders and the mana model what the player right-clicked. */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin {
-    /** A right click with an item (air or block), for the mana it costs. */
+    /** A right click with an item (air or block): the waypoint recorder notes where and how it was clicked. */
     @Inject(method = "useItem", at = @At("HEAD"))
     private void kelpie$useItem(Player player, net.minecraft.world.InteractionHand hand,
                                 CallbackInfoReturnable<net.minecraft.world.InteractionResult> cir) {
+        io.github.bogdanvelicu.kelpie.util.client.WaypointRun.onUse(player);
         io.github.bogdanvelicu.kelpie.util.hypixel.ManaModel.onUse(player);
     }
 
@@ -21,6 +22,7 @@ public abstract class MultiPlayerGameModeMixin {
     private void kelpie$useItemOn(net.minecraft.client.player.LocalPlayer player, net.minecraft.world.InteractionHand hand,
                                   net.minecraft.world.phys.BlockHitResult hit,
                                   CallbackInfoReturnable<net.minecraft.world.InteractionResult> cir) {
+        io.github.bogdanvelicu.kelpie.util.client.WaypointRun.onUse(player);
         io.github.bogdanvelicu.kelpie.util.hypixel.ManaModel.onUse(player);
         io.github.bogdanvelicu.kelpie.util.client.LastInteraction.onBlock(hit);
     }
