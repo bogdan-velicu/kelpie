@@ -121,4 +121,13 @@ class RecordingLogTest {
         log.start("test", "0.1.0", "26.2", "2026-12-21T21:00:00");
         assertEquals(RecordingLog.FORMAT, only("start").get("format").getAsInt());
     }
+
+    @Test
+    void theTabIsWrittenWhenItChanges() {
+        log.tab(0, List.of("Faction Quests:", "Kill 10 Smoldering Blaze (0/10)"));
+        log.tab(250, List.of("Faction Quests:", "Kill 10 Smoldering Blaze (0/10)"));
+        log.tab(500, List.of("Faction Quests:", "Kill 10 Smoldering Blaze (1/10)"));
+        assertEquals(2, all("tab").size());
+        assertEquals("Kill 10 Smoldering Blaze (1/10)", all("tab").get(1).getAsJsonArray("lines").get(1).getAsString());
+    }
 }

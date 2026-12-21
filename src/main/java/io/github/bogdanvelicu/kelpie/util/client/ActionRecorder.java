@@ -312,6 +312,13 @@ public final class ActionRecorder {
         } catch (RuntimeException e) {
             out.add("== open menu: failed: " + e + " ==");
         }
+        out.add("== tab list (player entries left out) ==");
+        try {
+            out.addAll(io.github.bogdanvelicu.kelpie.util.hypixel.TabWidgets.current());
+        } catch (RuntimeException e) {
+            out.add("failed: " + e);
+        }
+        out.add("");
         out.add("== events, oldest first (t = client tick) ==");
         synchronized (EVENT_BUF) {
             out.addAll(EVENT_BUF);

@@ -71,6 +71,7 @@ To mine along a route, for example a round of gold or diamond spots:
 
 | Module | What it does | Checked |
 |---|---|---|
+| Faction Quests | Shows your Crimson Isle daily faction quests from the tab list, what each one needs, and marks where the miniboss, Dojo and Kuudra quests are done. | Simulation |
 | Free Cam | Flies the camera around while your player stays put or a macro keeps running. | Played |
 | Free Look | Looks around your player in third person without turning them; scroll to zoom. | Played |
 | NPC Finder | Marks an NPC and walks you there: `/kelpie findnpc <name>`. Knows over 500 NPCs from a list, whose places can be out of date, and learns every one you come near, also on your own island; for one on another island it offers the warp. | Played |

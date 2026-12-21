@@ -8,6 +8,8 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 ### Added
 
 - Nucleus Route: a Travel Mode, set to teleport with an Aspect of the End or Void where it can.
+- `/kelpie record`: writes down where mobs appear and die, your path and the items you gain, for working out new features
+  from real play. [How to use it](docs/RECORDING.md).
 
 ### Fixed
 
@@ -17,8 +19,9 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 - No teleports, pickaxe ability or Jump Boost climbs in the Jungle Temple, where Hypixel turns them off.
 - Pass Renewal: buys a new Crystal Hollows pass when yours runs out (off unless switched on).
 - Profit Tracker: what the items you gain are worth and the coins per hour, priced from the bazaar and the lowest BIN.
-- `/kelpie record`: writes down where mobs appear and die, your path and the items you gain, for working out new features
-  from real play. [How to use it](docs/RECORDING.md).
+- Faction Quests: shows your Crimson Isle daily faction quests, what each needs, and where the miniboss, Dojo and Kuudra
+  ones are done.
+- Recordings and bug reports keep the tab list's widgets, such as quests and commissions, with every player name left out.
 
 ## [0.1.0] - Unreleased
 
