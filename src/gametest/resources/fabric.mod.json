@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "kelpie_gametest",
+  "version": "1.0.0",
+  "name": "Kelpie client gametests",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.bogdanvelicu.kelpie.gametest.TestSpeed"
+    ],
+    "fabric-client-gametest": [
+      "io.github.bogdanvelicu.kelpie.gametest.FrameworkGameTest",
+      "io.github.bogdanvelicu.kelpie.gametest.MinesGameTest",
+      "io.github.bogdanvelicu.kelpie.gametest.ClickGuiGameTest",
+      "io.github.bogdanvelicu.kelpie.gametest.SolversGameTest",
+      "io.github.bogdanvelicu.kelpie.gametest.MiningGameTest"${devbridgeTest}
+    ]
+  },
+  "mixins": [
+    "kelpie_gametest.mixins.json"
+  ],
+  "depends": {
+    "kelpie": "*"
+  }
+}
