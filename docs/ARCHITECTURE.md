@@ -35,6 +35,7 @@ util/                      Minecraft adapter layer: everything a module needs fr
   rotation/                rotation manager, rotation requests, aim points, raycasts
   path/                    A* pathfinder, path executor, walks beyond the loaded area (FarWalk), teleport travel, navigation graph (NavGraph),
                            walking simulator (MoveSim), replay sections of bug reports (ReportSnapshot)
+  price/                   item prices from the bazaar and the lowest BIN (ItemPrices), a run's worth (ProfitSession)
   world/                   cached block and entity scanners, block breaking progress
   feedback/                outcome records (Attempts), automatic bug reports (Incidents)
 modules/                   the features, grouped by game area

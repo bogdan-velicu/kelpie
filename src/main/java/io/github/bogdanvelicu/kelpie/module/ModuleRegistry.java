@@ -2,6 +2,7 @@ package io.github.bogdanvelicu.kelpie.module;
 
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
+import io.github.bogdanvelicu.kelpie.modules.hud.ProfitTracker;
 import io.github.bogdanvelicu.kelpie.modules.hud.RotationDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.mining.ChestSolver;
 import io.github.bogdanvelicu.kelpie.modules.mining.PassRenewal;
@@ -42,6 +43,7 @@ public final class ModuleRegistry {
         register(new NucleusRoute());
         register(new PassRenewal());
         register(new PathfinderDebugHud());
+        register(new ProfitTracker());
         register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---
     }

@@ -5,7 +5,6 @@ import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.util.event.WorldListener;
 import io.github.bogdanvelicu.kelpie.util.game.EntityUtil;
-import io.github.bogdanvelicu.kelpie.util.game.ItemUtil;
 import io.github.bogdanvelicu.kelpie.util.hypixel.HypixelUtil;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,11 +15,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,13 +29,10 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.item.ItemStack;
 
 /**
  * {@code /kelpie record}: writes down where mobs appear and die, where the player goes and which items they gain, for
@@ -204,31 +197,15 @@ public final class Recorder {
     }
 
     private static Map<String, Integer> inventory(LocalPlayer p) {
-        Map<String, Integer> out = new HashMap<>();
-        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
-            ItemStack s = p.getInventory().getItem(i);
-            if (!s.isEmpty()) {
-                String id = ItemUtil.skyblockId(s);
-                out.merge(id.isEmpty() ? BuiltInRegistries.ITEM.getKey(s.getItem()).toString() : id, s.getCount(), Integer::sum);
-            }
-        }
-        return out;
+        return GainWatcher.inventory(p);
     }
 
     private static void message(Component message, boolean overlay) {
-        if (log != null && !overlay && SackMessage.matches(HypixelUtil.strip(message.getString()))) {
-            Set<String> hover = new LinkedHashSet<>(); // several parts of the line carry the same text
-            hoverTexts(message, hover);
-            log.sacks(now(), SackMessage.items(hover));
-        }
-    }
-
-    private static void hoverTexts(Component c, Set<String> out) {
-        if (c.getStyle().getHoverEvent() instanceof HoverEvent.ShowText h) {
-            out.add(HypixelUtil.strip(h.value().getString()));
-        }
-        for (Component s : c.getSiblings()) {
-            hoverTexts(s, out);
+        if (log != null && !overlay) {
+            Map<String, Integer> items = GainWatcher.sackItems(message);
+            if (items != null) {
+                log.sacks(now(), items);
+            }
         }
     }
 

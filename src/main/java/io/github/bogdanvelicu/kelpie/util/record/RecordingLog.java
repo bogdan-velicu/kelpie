@@ -7,7 +7,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /**
@@ -140,12 +139,7 @@ public final class RecordingLog {
     /** The inventory, item id to count: more of an item than last time was gained. The first call only sets the start. */
     public void inventory(long t, Map<String, Integer> counts) {
         if (inventory != null) {
-            new TreeMap<>(counts).forEach((id, n) -> {
-                int gained = n - inventory.getOrDefault(id, 0);
-                if (gained > 0) {
-                    amount(t, "item", id, gained);
-                }
-            });
+            GainWatcher.gained(inventory, counts).forEach((id, n) -> amount(t, "item", id, n));
         }
         inventory = new HashMap<>(counts);
     }

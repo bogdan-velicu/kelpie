@@ -26,6 +26,13 @@ public class RecorderGameTest implements FabricClientGameTest {
             world.getConnection().waitForChunksRender();
             var server = world.getServer();
             String player = context.computeOnClient(mc -> mc.player.getName().getString());
+            var profit = (io.github.bogdanvelicu.kelpie.modules.hud.ProfitTracker) SolversGameTest.module("Profit Tracker");
+            context.runOnClient(mc -> {
+                io.github.bogdanvelicu.kelpie.util.price.ItemPrices.overrideForTest(io.github.bogdanvelicu.kelpie.util.price.PriceData
+                        .forTest(java.util.Map.of("CONTROL_SWITCH", 37_000.0, "FTX_3070", 30_000.0),
+                                java.util.Map.of("Control Switch", "CONTROL_SWITCH", "FTX 3070", "FTX_3070")));
+                profit.setEnabled(true);
+            });
             context.runOnClient(mc -> check(Recorder.start("My test: 1") == 1 && Recorder.start("again") == 0, "start"));
             context.waitTicks(10);
             server.runCommand("execute at @p run summon minecraft:pig ~4 ~ ~ {NoAI:1b,Tags:[\"mob\"]}");
@@ -44,6 +51,19 @@ public class RecorderGameTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.runOnClient(mc -> Recorder.stop());
             Recorder.flush();
+
+            // The same gains, priced: the sack's Control Switch by name, two FTX 3070 by their SkyBlock id; coal has no price.
+            server.runCommand("give @p minecraft:iron_ingot[custom_data={ExtraAttributes:{id:\"FTX_3070\"}}] 2");
+            world.getConnection().waitForClientboundPackets();
+            context.waitTicks(20);
+            List<String> rows = context.computeOnClient(mc -> profit.lines());
+            context.runOnClient(mc -> {
+                profit.setEnabled(false);
+                io.github.bogdanvelicu.kelpie.util.price.ItemPrices.overrideForTest(null);
+            });
+            check(rows.getFirst().startsWith("Profit 97.0k"), "profit " + rows);
+            check(rows.contains("2x FTX 3070  60.0k") && rows.contains("1x Control Switch  37.0k"), "profit lines " + rows);
+            System.out.println("[gametest] profit ok: " + rows);
         }
 
         Path file = Recorder.file();
