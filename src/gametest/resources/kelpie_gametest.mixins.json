@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.bogdanvelicu.kelpie.gametest.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "FramerateLimitTrackerMixin",
+    "IntegratedServerMixin",
+    "MinecraftTickSpeedMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
