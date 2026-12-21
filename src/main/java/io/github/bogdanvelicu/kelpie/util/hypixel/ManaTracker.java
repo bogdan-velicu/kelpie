@@ -106,6 +106,7 @@ public final class ManaTracker {
         String l = layout.toString().replaceAll("#+", "#");
         if (!l.equals(lastLayout)) {
             lastLayout = l;
+            io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.changed("actionbar", "layout", raw.toString());
             synchronized (LAYOUTS) {
                 if (LAYOUTS.size() < 20) {
                     LAYOUTS.add(raw.toString());
