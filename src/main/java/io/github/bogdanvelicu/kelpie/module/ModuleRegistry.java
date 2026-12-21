@@ -5,6 +5,7 @@ import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.RotationDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.mining.ChestSolver;
 import io.github.bogdanvelicu.kelpie.modules.mining.MiningMacro;
+import io.github.bogdanvelicu.kelpie.modules.mining.NucleusRoute;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro;
 import io.github.bogdanvelicu.kelpie.modules.qol.FreeCam;
@@ -37,6 +38,7 @@ public final class ModuleRegistry {
         register(new Freelook());
         register(new MiningMacro());
         register(new NpcFinder());
+        register(new NucleusRoute());
         register(new PathfinderDebugHud());
         register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---
