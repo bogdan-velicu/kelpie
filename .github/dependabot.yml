@@ -1,0 +1,13 @@
+# Only the GitHub Actions. Minecraft, Fabric and Loom versions have to move together, so those are raised by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]

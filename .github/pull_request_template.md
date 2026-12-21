@@ -11,4 +11,4 @@
 - [ ] A line under "Unreleased" in CHANGELOG.md, if behaviour changes
 - [ ] I have the right to submit this code; anything taken from others is credited in THIRD_PARTY.md
 
-<!-- The title becomes the commit on main: feat(area): ..., fix(area): ..., docs: ..., chore: ... -->
+<!-- The title becomes the commit on main, for example fix(walk): stop at ledges. The types are in CONTRIBUTING.md. -->
