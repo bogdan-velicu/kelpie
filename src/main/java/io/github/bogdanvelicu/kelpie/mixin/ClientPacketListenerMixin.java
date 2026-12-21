@@ -90,6 +90,14 @@ public abstract class ClientPacketListenerMixin {
         *///?}
     }
 
+    @Inject(method = "handleSoundEvent", at = @At("HEAD"))
+    private void kelpie$onSound(net.minecraft.network.protocol.game.ClientboundSoundPacket packet, CallbackInfo ci) {
+        if (Minecraft.getInstance().packetProcessor().isSameThread()) {
+            io.github.bogdanvelicu.kelpie.util.event.SoundListener.fire(packet.getSound().value().location().getPath(),
+                    packet.getX(), packet.getY(), packet.getZ(), packet.getVolume(), packet.getPitch());
+        }
+    }
+
     /** Mining packets for {@link io.github.bogdanvelicu.kelpie.util.client.MiningTrace}, once, on the client thread, before applied. */
     private static void kelpie$trace(net.minecraft.network.protocol.Packet<?> packet) {
         if (Minecraft.getInstance().packetProcessor().isSameThread()) {
