@@ -1,0 +1,200 @@
+replay cut from a bug report
+expect: arrives
+player: 56.46 198.00 -23.57 yaw -3419.7 pitch -5.9
+== replay: stats ==
+stats: movement speed 0.39040, jump boost 6
+
+== replay: path ==
+goal near(53,203,-26 r0), planned 2 s before the report
+56 198 -24 START
+56 201 -25 ASCEND
+55 201 -25 WALK
+55 203 -26 ASCEND
+53 203 -26 WALK
+
+== replay: blocks ==
+box 49 194 -30 60 208 -20
+p 0 minecraft:air
+p 1 minecraft:stone
+p 2 minecraft:glowstone
+p 3 minecraft:dirt
+p 4 minecraft:cyan_terracotta
+p 5 minecraft:light_gray_carpet
+p 6 minecraft:coarse_dirt
+p 7 minecraft:light_blue_wool
+p 8 minecraft:prismarine
+p 9 minecraft:dark_prismarine
+p 10 minecraft:prismarine_bricks
+p 11 minecraft:gray_wool
+p 12 minecraft:sea_lantern
+p 13 minecraft:gravel
+p 14 minecraft:slime_block
+p 15 minecraft:stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+p 16 minecraft:stone_bricks
+p 17 minecraft:gray_carpet
+p 18 minecraft:spruce_log[axis=y]
+p 19 minecraft:stone_brick_stairs[facing=north,half=top,shape=straight,waterlogged=false]
+p 20 minecraft:polished_andesite
+p 21 minecraft:spruce_fence_gate[facing=north,in_wall=false,open=false,powered=false]
+p 22 minecraft:spruce_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+p 23 minecraft:spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+p 24 minecraft:polished_diorite
+p 25 minecraft:spruce_fence[east=true,north=false,south=false,waterlogged=false,west=false]
+p 26 minecraft:dark_oak_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+p 27 minecraft:spruce_fence[east=true,north=false,south=false,waterlogged=false,west=true]
+p 28 minecraft:dark_oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+p 29 minecraft:dark_oak_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+p 30 minecraft:spruce_fence[east=true,north=false,south=true,waterlogged=false,west=true]
+p 31 minecraft:spruce_fence[east=false,north=true,south=false,waterlogged=false,west=false]
+p 32 minecraft:dark_oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+p 33 minecraft:spruce_log[axis=x]
+p 34 minecraft:spruce_log[axis=z]
+p 35 minecraft:dark_oak_slab[type=top,waterlogged=false]
+p 36 minecraft:oak_wood[axis=y]
+p 37 minecraft:spruce_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+p 38 minecraft:spruce_planks
+p 39 minecraft:spruce_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]
+p 40 minecraft:spruce_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+p 41 minecraft:iron_ore
+p 42 minecraft:player_head[powered=false,rotation=13]
+p 43 minecraft:oak_fence[east=false,north=true,south=false,waterlogged=false,west=false]
+p 44 minecraft:torch
+p 45 minecraft:ladder[facing=south,waterlogged=false]
+r 194 -30 1*12
+r 194 -29 1*12
+r 194 -28 1*12
+r 194 -27 1*12
+r 194 -26 1*12
+r 194 -25 1*12
+r 194 -24 1*12
+r 194 -23 1*12
+r 194 -22 1*12
+r 194 -21 1*12
+r 194 -20 1*12
+r 195 -30 1*12
+r 195 -29 1*12
+r 195 -28 1*12
+r 195 -27 1*12
+r 195 -26 1*12
+r 195 -25 1*12
+r 195 -24 1*12
+r 195 -23 1*12
+r 195 -22 1*12
+r 195 -21 1*12
+r 195 -20 2*2 1*7 3*1 1*1 3*1
+r 196 -30 1*12
+r 196 -29 1*12
+r 196 -28 1*12
+r 196 -27 1*12
+r 196 -26 1*12
+r 196 -25 1*12
+r 196 -24 1*3 4*1 1*4 4*1 1*3
+r 196 -23 1*4 4*1 1*1 4*2 1*4
+r 196 -22 4*1 1*1 4*1 1*9
+r 196 -21 1*11 3*1
+r 196 -20 5*2 1*6 3*3 6*1
+r 197 -30 1*12
+r 197 -29 1*12
+r 197 -28 1*12
+r 197 -27 7*3 1*9
+r 197 -26 8*2 7*1 8*2 9*2 1*5
+r 197 -25 1*1 10*5 9*2 4*1 1*3
+r 197 -24 1*2 9*7 11*1 4*2
+r 197 -23 4*1 1*1 11*1 4*2 11*2 12*1 11*1 4*1 1*2
+r 197 -22 4*4 11*2 4*1 11*1 1*2 13*1 1*1
+r 197 -21 4*1 1*1 4*1 1*1 4*2 1*3 13*1 1*2
+r 197 -20 14*2 15*1 1*3 16*1 1*3 13*2
+r 198 -30 1*12
+r 198 -29 1*12
+r 198 -28 7*1 8*1 1*10
+r 198 -27 0*2 8*2 9*1 11*2 1*5
+r 198 -26 0*7 4*1 1*4
+r 198 -25 10*1 0*7 4*2 1*1 4*1
+r 198 -24 9*2 0*10
+r 198 -23 11*2 0*5 17*1 0*4
+r 198 -22 0*1 18*1 0*4 18*1 0*4 18*1
+r 198 -21 19*2 20*1 0*9
+r 199 -30 1*12
+r 199 -29 8*1 10*1 1*10
+r 199 -28 0*2 9*1 1*9
+r 199 -27 0*3 9*1 11*2 1*6
+r 199 -26 0*6 1*2 4*2 1*2
+r 199 -25 0*7 4*4 11*1
+r 199 -22 0*1 18*1 0*4 18*1 0*4 18*1
+r 199 -21 21*2 22*1 0*9
+r 200 -30 1*12
+r 200 -29 1*12
+r 200 -28 9*2 1*10
+r 200 -27 0*2 9*1 1*2 4*1 1*6
+r 200 -26 0*3 4*1 1*1 4*2 1*3 4*1 1*1
+r 200 -25 0*6 1*2 4*1 11*1 4*2
+r 200 -22 0*1 18*1 0*4 18*1 0*4 18*1
+r 200 -21 0*2 23*1 0*9
+r 201 -30 1*12
+r 201 -29 1*12
+r 201 -28 9*1 1*11
+r 201 -27 0*1 11*1 1*1 4*1 1*8
+r 201 -26 0*2 4*3 11*1 24*1 4*1 1*1 4*3
+r 201 -25 0*9 11*3
+r 201 -22 0*1 18*1 0*3 25*1 18*1 26*1 0*3 18*1
+r 201 -21 0*2 23*1 0*9
+r 202 -30 1*12
+r 202 -29 1*12
+r 202 -28 1*7 9*3 1*2
+r 202 -27 1*1 4*1 1*1 4*1 1*1 4*1 12*1 11*3 12*1 1*1
+r 202 -26 11*2 1*1 4*9
+r 202 -25 0*11 4*1
+r 202 -22 0*1 18*1 0*2 25*1 27*1 18*1 28*1 26*1 0*2 18*1
+r 202 -21 21*2 22*1 0*9
+r 203 -30 1*12
+r 203 -29 1*7 10*1 8*1 10*2 1*1
+r 203 -28 1*1 4*1 1*1 4*1 1*2 9*2 0*2 10*2
+r 203 -27 4*2 11*4 17*1 0*3 17*1 9*1
+r 203 -26 0*10 11*2
+r 203 -23 0*11 29*1
+r 203 -22 0*1 18*1 30*1 27*3 18*1 0*1 28*1 26*1 0*1 18*1
+r 203 -21 0*2 31*1 0*9
+r 204 -30 1*12
+r 204 -29 1*6 10*1 8*2 7*3
+r 204 -28 1*2 4*2 1*1 9*1 0*6
+r 204 -27 4*4 11*1 0*7
+r 204 -24 0*11 29*1
+r 204 -23 0*11 32*1
+r 204 -22 33*1 18*1 33*4 18*1 33*4 18*1
+r 204 -21 0*2 31*1 0*9
+r 205 -30 1*12
+r 205 -29 1*9 8*2 7*1
+r 205 -28 1*3 4*1 1*1 4*1 11*1 9*3 0*2
+r 205 -27 11*1 1*1 4*3 11*1 24*1 11*2 0*3
+r 205 -25 0*11 29*1
+r 205 -24 0*11 32*1
+r 205 -22 0*1 18*1 0*4 18*1 0*4 18*1
+r 205 -21 21*2 22*1 0*9
+r 206 -30 1*12
+r 206 -29 1*5 4*3 1*4
+r 206 -28 1*4 4*5 9*3
+r 206 -27 11*2 1*1 0*5 4*1 11*2 34*1
+r 206 -26 0*11 34*1
+r 206 -25 0*11 34*1
+r 206 -24 0*11 34*1
+r 206 -23 0*11 34*1
+r 206 -22 35*1 18*1 35*4 18*1 35*4 18*1
+r 206 -21 0*2 23*1 0*9
+r 207 -30 1*12
+r 207 -29 1*9 4*2 1*1
+r 207 -28 1*7 4*5
+r 207 -27 1*1 36*1 37*1 38*1 36*1 37*1 38*2 36*1 38*1 36*2
+r 207 -26 38*1 36*3 38*1 37*1 38*2 36*1 39*2 38*1
+r 207 -25 40*2 38*4 36*1 38*2 36*2 38*1
+r 207 -24 36*2 38*2 36*1 37*1 36*1 38*5
+r 207 -23 36*1 38*1 36*6 38*2 40*1 36*1
+r 207 -22 38*1 40*3 38*2 36*2 40*2 36*2
+r 207 -21 36*2 38*4 36*3 38*2 36*1
+r 208 -30 1*12
+r 208 -29 1*11 4*1
+r 208 -28 1*4 0*1 41*3 1*1 4*2 11*1
+r 208 -27 33*1 0*5 41*2 0*3 31*1
+r 208 -26 33*1 0*2 18*1 0*4 42*1 0*3
+r 208 -25 0*3 43*1 44*1 0*2 18*1 0*4
+r 208 -24 0*10 25*1 18*1
+r 208 -23 0*7 45*2 0*3

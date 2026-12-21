@@ -327,6 +327,14 @@ public final class ActionRecorder {
         } catch (RuntimeException e) {
             out.add("== mining event: failed: " + e + " ==");
         }
+        if (mc.player != null) {
+            out.add("");
+            try {
+                out.addAll(io.github.bogdanvelicu.kelpie.util.path.ReportSnapshot.sections(mc.player));
+            } catch (RuntimeException e) {
+                out.add("== replay: failed: " + e + " ==");
+            }
+        }
         Path file = dir.resolve("bug-" + LocalDateTime.now().format(FILE) + ".txt");
         Files.createDirectories(file.getParent());
         Files.write(file, out, StandardCharsets.UTF_8);

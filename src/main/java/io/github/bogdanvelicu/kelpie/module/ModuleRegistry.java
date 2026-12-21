@@ -1,6 +1,7 @@
 package io.github.bogdanvelicu.kelpie.module;
 
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
+import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.RotationDebugHud;
 
 /**
@@ -14,6 +15,7 @@ public final class ModuleRegistry {
 
     public static void registerAll() {
         register(new DebugLogHud());
+        register(new PathfinderDebugHud());
         register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---
     }

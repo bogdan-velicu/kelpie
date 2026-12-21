@@ -1,0 +1,36 @@
+package io.github.bogdanvelicu.kelpie.util.path;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * One step of a path: the feet block position and the movement that reaches it from the previous node. A
+ * {@link Move#FLIGHT} also carries the look ({@code yaw}, {@code pitch}) and the number of Instant Transmission
+ * {@code hops} taken from the previous node, after which the player falls onto this one.
+ */
+public record PathNode(int x, int y, int z, Move move, float yaw, float pitch, int hops) {
+    public PathNode(int x, int y, int z, Move move) {
+        this(x, y, z, move, 0f, 0f, 0);
+    }
+
+    /**
+     * How a node is entered. The executor uses this to decide when to jump. {@link #STEP} is a rise of at most a
+     * half block (onto a slab or stair) that the player walks up without jumping.
+     */
+    public enum Move {
+        START, WALK, DIAGONAL, STEP, ASCEND, DESCEND, GAP_JUMP, SWIM_UP, SWIM_DOWN, FLIGHT;
+
+        public boolean needsJump() {
+            return this == ASCEND || this == GAP_JUMP;
+        }
+    }
+
+    public BlockPos pos() {
+        return new BlockPos(x, y, z);
+    }
+
+    /** Bottom-centre of the feet block (where the player's position should be). */
+    public Vec3 center() {
+        return new Vec3(x + 0.5, y, z + 0.5);
+    }
+}
