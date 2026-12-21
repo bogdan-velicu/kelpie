@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.module;
 
+import io.github.bogdanvelicu.kelpie.modules.mining.MiningMacro;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionMacroBase;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class InControlTest {
 
     @Test
     void everyMacroHasControl() throws Exception {
-        for (Class<?> macro : List.of(CommissionMacroBase.class, CommissionsMacro.class)) {
+        for (Class<?> macro : List.of(MiningMacro.class, CommissionMacroBase.class, CommissionsMacro.class)) {
             assertNotEquals(Module.class, macro.getMethod("hasControl").getDeclaringClass(), macro.getSimpleName());
         }
     }

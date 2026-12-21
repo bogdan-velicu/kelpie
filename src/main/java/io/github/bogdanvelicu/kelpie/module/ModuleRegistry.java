@@ -3,6 +3,7 @@ package io.github.bogdanvelicu.kelpie.module;
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.RotationDebugHud;
+import io.github.bogdanvelicu.kelpie.modules.mining.MiningMacro;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro;
 
@@ -19,6 +20,7 @@ public final class ModuleRegistry {
         register(new CommissionsMacro());
         register(new DebugLogHud());
         register(new DwarvenCommissionsMacro());
+        register(new MiningMacro());
         register(new PathfinderDebugHud());
         register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---
