@@ -1,5 +1,7 @@
 package io.github.bogdanvelicu.kelpie.module;
 
+import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro;
+import io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro;
 
 import java.util.Map;
 
@@ -10,7 +12,14 @@ import java.util.Map;
  */
 public final class ModuleGroups {
     /** child -> parent. */
-    private static final Map<Class<? extends Module>, Class<? extends Module>> PARENT = Map.of();
+    private static final Map<Class<? extends Module>, Class<? extends Module>> PARENT = Map.ofEntries(
+            // starts it, and holds the settings every commission macro uses
+            e(DwarvenCommissionsMacro.class, CommissionsMacro.class));
+
+    private static Map.Entry<Class<? extends Module>, Class<? extends Module>> e(Class<? extends Module> child,
+                                                                              Class<? extends Module> parent) {
+        return Map.entry(child, parent);
+    }
 
     private ModuleGroups() {
     }
