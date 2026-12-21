@@ -21,6 +21,7 @@
     "KeyboardInputMixin",
     "LevelChunkMixin",
     "LevelExtractorMixin",
+    "LevelRendererGizmoMixin",
     "MinecraftUseItemMixin",
     "MouseHandlerMixin",
     "MultiPlayerGameModeAccessor",

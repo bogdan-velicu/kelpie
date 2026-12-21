@@ -49,8 +49,6 @@ public class Kelpie implements ClientModInitializer {
 
         // Register HUD components for any module that draws on-screen.
         HudManager.registerAll(ModuleManager.getModules());
-        // Drives world-space render: re-submits the tick's shapes every frame (see Render3D).
-        HudManager.registerFrameCallback("render3d_driver", Render3D::submitFrame);
 
         // Register a toggle keybinding (unbound by default) for each module.
         KeybindManager.init(ModuleManager.getModules());
@@ -72,7 +70,7 @@ public class Kelpie implements ClientModInitializer {
             Scheduler.tick();
             ModuleManager.tickAll();
             Actuation.endTick(); // rotation manager applies this tick's turn after modules requested it
-            Render3D.snapshotTick(); // capture this tick's shapes; submitted every frame by the HUD callback
+            Render3D.snapshotTick(); // capture this tick's shapes; submitted in every frame by the world render
             KeybindManager.tick();
             io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.tick();
             io.github.bogdanvelicu.kelpie.util.client.WaypointRun.tick();

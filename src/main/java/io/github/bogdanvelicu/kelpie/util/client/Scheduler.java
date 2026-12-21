@@ -46,7 +46,7 @@ public final class Scheduler {
     /** Run {@code r} every {@code ticks} client ticks, starting {@code ticks} ticks from now. */
     public static void every(int ticks, Runnable r) {
         int p = Math.max(1, ticks);
-        add(new Entry(() -> { r.run(); return true; }, p, p));
+        add(new Entry(() -> { r.run(); return true; }, p - 1, p));
     }
 
     /**
@@ -55,7 +55,7 @@ public final class Scheduler {
      */
     public static void repeatWhile(int ticks, Task task) {
         int p = Math.max(1, ticks);
-        add(new Entry(task, p, p));
+        add(new Entry(task, p - 1, p));
     }
 
     private static synchronized void add(Entry e) {
@@ -84,7 +84,7 @@ public final class Scheduler {
                 repeat = false;
             }
             if (repeat && e.period > 0) {
-                e.remaining = e.period;
+                e.remaining = e.period - 1; // this tick counts: the next run is period ticks after it
             } else {
                 it.remove();
             }
