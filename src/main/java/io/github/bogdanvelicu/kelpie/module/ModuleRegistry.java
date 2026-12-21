@@ -4,6 +4,7 @@ import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.RotationDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.mining.ChestSolver;
+import io.github.bogdanvelicu.kelpie.modules.mining.PassRenewal;
 import io.github.bogdanvelicu.kelpie.modules.mining.MiningMacro;
 import io.github.bogdanvelicu.kelpie.modules.mining.NucleusRoute;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro;
@@ -39,6 +40,7 @@ public final class ModuleRegistry {
         register(new MiningMacro());
         register(new NpcFinder());
         register(new NucleusRoute());
+        register(new PassRenewal());
         register(new PathfinderDebugHud());
         register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---
