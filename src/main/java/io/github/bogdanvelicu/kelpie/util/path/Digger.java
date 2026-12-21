@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.util.path;
 
+import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
 import io.github.bogdanvelicu.kelpie.util.input.InputKey;
 import io.github.bogdanvelicu.kelpie.util.input.InputManager;
@@ -11,6 +12,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -22,7 +24,8 @@ import java.util.List;
 /**
  * Clears the way of a {@link PathExecutor} whose path leads through stone ({@link PathSettings#dig}). The path only says
  * where to stand; which blocks are in the way is read from the world every tick, so it does not matter who removed
- * them or whether they came back. Several steps ahead are dug while the player walks up behind.
+ * them or whether they came back. Digging starts as soon as a block in the way is in reach; the player walks up to it
+ * meanwhile and looks at it once there.
  */
 final class Digger {
     /** Steps dug ahead of the first one that is blocked. */
@@ -75,12 +78,12 @@ final class Digger {
 
     /**
      * The first of the next nodes whose floor is gone, or -1. A drill breaks blocks around the one it hits, also the
-     * ones the path was going to stand on (jumping for a ledge that had been dug away).
+     * ones the path was going to stand on; without this the player jumps for a ledge that is no longer there.
      */
     static int undercut(BlockGetter level, List<PathNode> path, int index) {
         for (int j = Math.max(1, index); j < Math.min(path.size(), index + LOOK); j++) {
             PathNode n = path.get(j);
-            if (n.move() != PathNode.Move.FLIGHT && level.getBlockState(n.pos().below()).isAir()
+            if (n.move() != PathNode.Move.FLIGHT && noFloor(level.getBlockState(n.pos().below()))
                     && !BlockClass.has(BlockClass.of(level.getBlockState(n.pos())), BlockClass.WATER)) {
                 return j;
             }
@@ -88,11 +91,16 @@ final class Digger {
         return -1;
     }
 
+    /** Air, or lava that ran in. */
+    private static boolean noFloor(BlockState state) {
+        return state.isAir() || BlockClass.has(BlockClass.of(state), BlockClass.LAVA);
+    }
+
     /** Where a way around the gap at {@code path[gap]} may join the path again; empty when it ends before. */
     static List<BlockPos> rejoin(BlockGetter level, List<PathNode> path, int gap) {
         List<BlockPos> out = new ArrayList<>();
         for (int j = gap + 1; j < Math.min(path.size(), gap + 1 + LOOK); j++) {
-            if (path.get(j).move() != PathNode.Move.FLIGHT && !level.getBlockState(path.get(j).pos().below()).isAir()) {
+            if (path.get(j).move() != PathNode.Move.FLIGHT && !noFloor(level.getBlockState(path.get(j).pos().below()))) {
                 out.add(path.get(j).pos());
             }
         }
@@ -117,6 +125,7 @@ final class Digger {
      * front of it. False when a block in the way does not break: the path is no good.
      */
     boolean tick(Object owner, LocalPlayer p, List<PathNode> path, int end, boolean waiting) {
+        settle(p.level());
         List<BlockPos> left = new ArrayList<>();
         for (int j = end; j < Math.min(path.size(), end + AHEAD); j++) {
             for (BlockPos c : cells(path.get(j - 1), path.get(j))) {
@@ -142,7 +151,8 @@ final class Digger {
         if (next == null) {
             InputManager.release(owner, InputKey.ATTACK);
             if (waiting && ++spent > TOO_LONG && !left.isEmpty()) {
-                refuse(left.getFirst(), "out of sight");
+                rule.refuse(left.getFirst(), 0);
+                goAround(left.getFirst(), "out of sight");
                 return false;
             }
             return true;
@@ -151,7 +161,8 @@ final class Digger {
             target = next;
             spent = 0;
         } else if (++spent > TOO_LONG) {
-            refuse(target, "it does not break");
+            rule.failed(target);
+            goAround(target, "it does not break");
             stop(owner);
             return false;
         }
@@ -168,9 +179,18 @@ final class Digger {
         return true;
     }
 
-    private void refuse(BlockPos pos, String why) {
+    /** Notes what became of the blocks dug; also to be called every tick when nothing is left to dig. */
+    void settle(BlockGetter level) {
+        rule.check(level, Clock.now());
+        if (target != null && !rule.kind(level.getBlockState(target))) {
+            rule.broke(target, Clock.now());
+            target = null;
+            spent = 0;
+        }
+    }
+
+    private void goAround(BlockPos pos, String why) {
         DebugLog.log("path", "digging around " + pos.toShortString() + ": " + why);
-        rule.refuse(pos, 0);
         target = null;
         spent = 0;
     }

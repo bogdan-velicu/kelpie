@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +54,21 @@ class ChestPickerTest {
         }
         assertTrue(ChestPicker.stands(w, lockWest(), Set.of(), new BlockPos(8, 64, 0)).stream()
                 .allMatch(s -> s.getX() == 4), "only between the wall and the chest");
+    }
+
+    @Test
+    void everyLockAndEverySideStartsANewRoundOfPlaces() {
+        ChestLock c = new ChestLock(CHEST, 0);
+        String none = ChestPicker.round(c);
+        c.particle(4.95, 64.4, 0.4, 1);
+        String west = ChestPicker.round(c);
+        c.particle(4.95, 64.8, 0.7, 2);
+        assertEquals(west, ChestPicker.round(c), "the same lock on the same side");
+        c.particle(6.05, 64.4, 0.4, 3);
+        String east = ChestPicker.round(c);
+        c.picked(4);
+        c.particle(4.95, 64.4, 0.4, 5);
+        assertEquals(4, Set.of(none, west, east, ChestPicker.round(c)).size(), "west again, one lock later");
     }
 
     @Test

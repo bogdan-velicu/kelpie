@@ -6,6 +6,7 @@ import io.github.bogdanvelicu.kelpie.util.event.ChatListener;
 import io.github.bogdanvelicu.kelpie.util.event.ParticleListener;
 import io.github.bogdanvelicu.kelpie.util.event.SoundListener;
 import io.github.bogdanvelicu.kelpie.util.event.WorldListener;
+import io.github.bogdanvelicu.kelpie.util.world.SentChunks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -36,6 +37,9 @@ public final class TreasureChests {
     private static final double MINE = 12;
     /** Particles and sounds this near to a chest (blocks) are recorded. */
     private static final double RECORD = 3;
+
+    /** Unopened chests go after a minute (ms, with some to spare). */
+    private static final long LIFETIME_MS = 65_000;
 
     private static final List<ChestLock> CHESTS = new ArrayList<>();
     private static BlockPos appeared;
@@ -176,6 +180,13 @@ public final class TreasureChests {
 
     /** The unopened chests, oldest first. */
     public static List<ChestLock> all() {
+        var level = Minecraft.getInstance().level;
+        if (level != null) {
+            long now = Clock.now();
+            // One that went while its chunk was not loaded sends no block change.
+            CHESTS.removeIf(c -> SentChunks.isLoaded(level, c.pos.getX() >> 4, c.pos.getZ() >> 4)
+                    ? !(level.getBlockState(c.pos).getBlock() instanceof ChestBlock) : now - c.since > LIFETIME_MS);
+        }
         return List.copyOf(CHESTS);
     }
 

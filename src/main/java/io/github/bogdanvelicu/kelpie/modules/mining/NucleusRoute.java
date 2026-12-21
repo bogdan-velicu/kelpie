@@ -35,7 +35,7 @@ public class NucleusRoute extends Module {
     static final String PROTECTED = "A magical force surrounding this area prevents you from breaking blocks!";
 
     private final BooleanSetting dig = bool("Dig", "Dig through hard stone where that is shorter than the caves. Off: caves only.", true);
-    private final NumberSetting timeout = number("Give Up After", "Stop after this many seconds without getting anywhere.", 15, 5, 60, 1);
+    private final NumberSetting timeout = number("Give Up After", "Stop after this many seconds without getting anywhere.", 15, 10, 60, 1);
 
     private FarWalk walk;
     private DigRule rule;

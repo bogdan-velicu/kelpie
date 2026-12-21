@@ -1,11 +1,14 @@
 package io.github.bogdanvelicu.kelpie.util.path;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntSupplier;
@@ -27,6 +30,14 @@ public final class DigRule {
     private final Set<Block> blocks;
     private final IntSupplier tool;
     private final Set<Long> refused = ConcurrentHashMap.newKeySet();
+    /** This many blocks in a row that did not break: it is the tool, or nothing may be broken here. */
+    static final int MAX_FAILURES = 3;
+    /** A block has to stay away this long (ms): one that the server does not let go is back by then. */
+    static final long STAYS_GONE_MS = 1_000;
+    /** The blocks just dug away and when; client thread. */
+    private final Map<BlockPos, Long> fresh = new HashMap<>();
+    private int broken;
+    private int failures;
     /** The block being dug, for {@link #refuseHere}; set by the walker. */
     volatile BlockPos digging;
     private BlockPos exceptMin;
@@ -89,7 +100,45 @@ public final class DigRule {
         }
     }
 
+    /** Whether the block is known not to break, or is protected. */
     boolean refused(BlockPos pos) {
-        return refused.contains(pos.asLong());
+        return refused.contains(pos.asLong()) || excepted(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /** The walker dug a block away; {@link #check} tells whether it stays away. */
+    void broke(BlockPos pos, long now) {
+        fresh.put(pos.immutable(), now);
+    }
+
+    /** Counts the blocks that stayed away as dug, and refuses those that came back. */
+    void check(BlockGetter level, long now) {
+        fresh.entrySet().removeIf(e -> {
+            if (kind(level.getBlockState(e.getKey()))) {
+                failed(e.getKey());
+                return true;
+            }
+            if (now - e.getValue() < STAYS_GONE_MS) {
+                return false;
+            }
+            broken++;
+            failures = 0;
+            return true;
+        });
+    }
+
+    /** The walker dug at a block in vain: the next search goes around it. */
+    void failed(BlockPos pos) {
+        failures++;
+        refuse(pos, 0);
+    }
+
+    /** Blocks dug away so far. */
+    int broken() {
+        return broken;
+    }
+
+    /** Whether digging gets nowhere, wherever it is tried. */
+    boolean useless() {
+        return failures >= MAX_FAILURES;
     }
 }

@@ -80,6 +80,10 @@ public final class FarWalk {
 
     private final LongOpenHashSet visited = new LongOpenHashSet();
     private long progressAt;
+    private long notedAt;
+    private int dug;
+    /** The world this walk is in: what is remembered of it is worth nothing in another. */
+    private ClientLevel world;
     private List<PathNode> progressPath = List.of();
     private int progressIndex;
     private double progressLeft;
@@ -110,9 +114,10 @@ public final class FarWalk {
 
     private FarWalk begin() {
         FarWalk w = this;
-        w.progressAt = Clock.now();
+        w.progressAt = w.notedAt = Clock.now();
         LocalPlayer p = Minecraft.getInstance().player;
         ClientLevel level = Minecraft.getInstance().level;
+        w.world = level;
         if (p != null && level != null && !loaded(level, to)) {
             w.route = NavPlanner.route(NavPlanner.forArea(HypixelUtil.area()), p.blockPosition(), to);
         }
@@ -175,7 +180,15 @@ public final class FarWalk {
         }
     }
 
-    /** Milliseconds since the walk last got anywhere: onto ground it had not walked yet, or further along its path. */
+    private void end(String why) {
+        cancel();
+        onFail.accept(why);
+    }
+
+    /**
+     * Milliseconds since the walk last got anywhere: onto ground it had not walked yet, further along its path, or
+     * through a block. Searches, waits for chunks and open menus do not count.
+     */
     public long idleMs() {
         return Clock.now() - progressAt;
     }
@@ -185,6 +198,10 @@ public final class FarWalk {
         LocalPlayer p = Minecraft.getInstance().player;
         ClientLevel level = Minecraft.getInstance().level;
         if (done || p == null || level == null) {
+            return;
+        }
+        if (level != world) {
+            end("you are in another world now");
             return;
         }
         PathSettings s = settings(memory);
@@ -356,6 +373,10 @@ public final class FarWalk {
 
     private void failed(LocalPlayer p, String why) {
         DebugLog.log("path", "far walk, " + mode + " leg: " + why);
+        if (dig != null && dig.useless()) {
+            end(PathExecutor.DIG_USELESS);
+            return;
+        }
         boolean tooMany = setbacks.tooMany(p.position().distanceTo(Vec3.atBottomCenterOf(to)));
         boolean gotOn = failedAt == null || failedAt.distanceTo(p.position()) >= RETRY_AFTER;
         failedAt = p.position();
@@ -391,9 +412,17 @@ public final class FarWalk {
     private void noteProgress(LocalPlayer p) {
         long now = Clock.now();
         boolean on = visited.add(BlockPos.asLong(p.getBlockX() >> 1, p.getBlockY() >> 1, p.getBlockZ() >> 1));
-        // Searches and waits end by themselves, and behind an open menu every walk pauses.
-        on |= leg == null || leg.state() != PathExecutor.State.WALKING || ScreenPolicy.paused();
-        if (!on) {
+        if (dig != null && dig.broken() != dug) {
+            dug = dig.broken();
+            on = true;
+        }
+        // Searches and waits end by themselves, and behind an open menu every walk pauses: the clock stands still.
+        boolean walking = leg != null && leg.state() == PathExecutor.State.WALKING && !ScreenPolicy.paused();
+        if (!walking) {
+            progressAt += now - notedAt;
+        }
+        notedAt = now;
+        if (!on && walking) {
             List<PathNode> path = leg.path();
             int i = leg.nodeIndex();
             double left = i < path.size() ? path.get(i).center().distanceTo(p.position()) : 0;

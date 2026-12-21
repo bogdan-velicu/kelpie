@@ -11,7 +11,9 @@ import io.github.bogdanvelicu.kelpie.util.rotation.Rotation;
 import io.github.bogdanvelicu.kelpie.util.rotation.RotationManager;
 import io.github.bogdanvelicu.kelpie.util.rotation.RotationRequest;
 import io.github.bogdanvelicu.kelpie.util.rotation.RotationTarget;
+import io.github.bogdanvelicu.kelpie.util.world.SentChunks;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -378,6 +380,14 @@ public final class PathExecutor {
 
     /** The way around a gap that digging left in the floor ({@link Digger#undercut}); {@link #path} goes on after it. */
     private CompletableFuture<PathResult> mend;
+    static final String DIG_USELESS = "your tool does not break the blocks here";
+    /** Re-plans because of digging that one place may take. */
+    private static final int MAX_DUG_HERE = 8;
+    private Vec3 dugFrom;
+    private int dugHere;
+    /** Searches made at the goal in the air (2 ticks apart): a jump takes a second, and then something else is wrong. */
+    private static final int MAX_LANDING_LOOKS = 50;
+    private int landingLooks;
 
     private static int jumpBoost() {
         LocalPlayer self = Minecraft.getInstance().player;
@@ -405,6 +415,34 @@ public final class PathExecutor {
         return false;
     }
 
+    /** The first of the next nodes whose chunk is not there: it reads as air, which says nothing about the floor. */
+    private int loadedUntil() {
+        ClientLevel level = Minecraft.getInstance().level;
+        for (int j = index; j < Math.min(path.size(), index + 2 * Digger.LOOK); j++) {
+            if (level == null || !SentChunks.isLoaded(level, path.get(j).x() >> 4, path.get(j).z() >> 4)) {
+                return j;
+            }
+        }
+        return path.size();
+    }
+
+    /** Another way because of what digging did or could not do. Not counted, unless it happens over and over in one place. */
+    private void replanDig(LocalPlayer p, String why) {
+        if (settings.dig.useless()) {
+            finish(State.FAILED, DIG_USELESS);
+            return;
+        }
+        if (dugFrom == null || dugFrom.distanceTo(p.position()) > 1.5) {
+            dugFrom = p.position();
+            dugHere = 0;
+        }
+        if (++dugHere > MAX_DUG_HERE) {
+            finish(State.FAILED, "digging gets no further here (" + why + ")");
+            return;
+        }
+        replan(why);
+    }
+
     /** Starts looking for a way around a gap in the floor ahead, or takes the one that was found. */
     private void mendFloor(LocalPlayer p) {
         if (mend != null) {
@@ -415,7 +453,7 @@ public final class PathExecutor {
             mend = null;
             List<PathNode> joined = r == null || r.status() != PathResult.Status.FOUND ? List.of() : Digger.join(r.nodes(), path);
             if (joined.size() < 2) {
-                replan("the floor was dug away and there is no way around the gap");
+                replanDig(p, "the floor was dug away and there is no way around the gap");
                 return;
             }
             path = joined;
@@ -428,13 +466,14 @@ public final class PathExecutor {
             lastProgressPos = p.position();
             return;
         }
-        int gap = p.onGround() && retargetSearch == null ? Digger.undercut(p.level(), path, index) : -1;
+        List<PathNode> there = path.subList(0, loadedUntil());
+        int gap = p.onGround() && retargetSearch == null ? Digger.undercut(p.level(), there, index) : -1;
         if (gap < 0) {
             return;
         }
-        List<BlockPos> on = Digger.rejoin(p.level(), path, gap);
+        List<BlockPos> on = Digger.rejoin(p.level(), there, gap);
         if (on.isEmpty()) {
-            replan("the floor at the path's end was dug away");
+            replanDig(p, "the floor at the path's end was dug away");
             return;
         }
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "floor gone at " + path.get(gap).pos().toShortString() + ", mending");
@@ -443,6 +482,7 @@ public final class PathExecutor {
         s.horizontalMargin = 8;
         s.verticalMargin = 8;
         s.heuristicWeight = 1;
+        s.memory = null; // it is a moment old and may still have the floor
         mend = Pathfinder.findAsync(Pathfinder.playerStart(), Goal.oneOf(on), s);
     }
 
@@ -580,11 +620,13 @@ public final class PathExecutor {
             if (r == null || !r.usable()) {
                 if (r != null && r.status() == PathResult.Status.FOUND) {
                     // The search started at the goal: there, wherever on it the player stands. In the air, look again
-                    // once they have landed (in the Nucleus, and "no path" to it).
+                    // once they have landed: a path of one node is no path, and the walk would fail inside its goal.
                     BlockPos feet = Pathfinder.playerStart();
                     if ((p.onGround() || p.isInWater() || p.onClimbable()) && feet != null
                             && goal.isEnd(feet.getX(), feet.getY(), feet.getZ())) {
                         finish(State.ARRIVED, "");
+                    } else if (++landingLooks > MAX_LANDING_LOOKS) {
+                        finish(State.FAILED, "no ground under the player");
                     } else {
                         searchDelay = 2;
                         startSearch();
@@ -699,7 +741,7 @@ public final class PathExecutor {
             boolean waiting = index >= digAt;
             if (io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.macrosRun() && hop == null
                     && !digger.tick(this, p, path, digAt, waiting)) {
-                replan("a block in the way does not break");
+                replanDig(p, "a block in the way does not break");
                 return;
             }
             if (waiting && distanceToSegmentXZ(p.position(), path.get(digAt - 1).center(), path.get(digAt).center()) <= 2.5
@@ -715,6 +757,7 @@ public final class PathExecutor {
                 return;
             }
         } else if (digger != null) {
+            digger.settle(p.level());
             Digger.stop(this);
         }
 
