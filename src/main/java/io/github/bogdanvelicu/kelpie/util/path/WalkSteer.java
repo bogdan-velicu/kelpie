@@ -3,6 +3,7 @@ package io.github.bogdanvelicu.kelpie.util.path;
 import io.github.bogdanvelicu.kelpie.util.rotation.Rotation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -217,6 +218,7 @@ public final class WalkSteer {
         PathNode target = path.get(index);
         PathNode prev = path.get(index - 1);
         Vec3 pos = b.pos();
+        float stepHeight = stats == null ? PathSettings.STEP_HEIGHT : stats.stepHeight();
         // A climb of more than one block (Jump Boost) is planned from the launch node's column only: stand on its
         // centre, jump straight up, and head for the ledge once the feet are above it. Drifting toward the ledge
         // early walks off the launch spot or clips the blocks beside the column.
@@ -256,7 +258,7 @@ public final class WalkSteer {
         // Exact aim only for the last couple of blocks before a jump (or in water); a jump further away is walked
         // to in a straight line like any other point.
         boolean precise = special && (toTarget < 2.2 || b.inWater() || !b.onGround());
-        Vec3 aim = special ? goal : lookAhead(level, path, index, pos);
+        Vec3 aim = special ? goal : lookAhead(level, path, index, pos, stepHeight);
         // Off the path's line with no straight walk to the node (a corner cell without floor in between): follow
         // the segment from the previous node instead, a little ahead of where the player is along it.
         Vec3 onLine = special || !b.onGround() || prev.y() != target.y()
@@ -348,8 +350,8 @@ public final class WalkSteer {
             } else if (target.move() == PathNode.Move.GAP_JUMP && dist < 1.45 + 1.1 * speed && dist > 0.6) {
                 jump = true;
             } else if (b.horizontalCollision() && target.y() >= Math.floor(pos.y + 0.01)
-                    && (dist < 1.5 || pos.y < target.y() - 0.5) && lowStep(level, pos, heading)) {
-                jump = true; // nudged into a low obstacle (slab edge, missed corner), never a wall: with Jump Boost
+                    && (dist < 1.5 || pos.y < target.y() - 0.5) && lowStep(level, pos, heading, stepHeight)) {
+                jump = true; // nudged into a low obstacle too high to walk up, never a wall: with Jump Boost
                              // a jump is several blocks high and lands wherever it can
             }
         }
@@ -417,14 +419,15 @@ public final class WalkSteer {
                 step.jump(), false);
     }
 
-    /** True when the block just ahead (along {@code yaw}) is a one-high step: solid at the feet, free above it. */
-    static boolean lowStep(BlockGetter level, Vec3 pos, float yaw) {
+    /** True when the block just ahead (along {@code yaw}) is a one-high step that takes a jump: solid at the feet, free above. */
+    static boolean lowStep(BlockGetter level, Vec3 pos, float yaw, float stepHeight) {
         double r = Math.toRadians(yaw);
         int x = (int) Math.floor(pos.x - Math.sin(r) * 0.6);
         int z = (int) Math.floor(pos.z + Math.cos(r) * 0.6);
         int y = (int) Math.floor(pos.y + 0.01);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        boolean feet = BlockClass.has(BlockClass.of(level.getBlockState(m.set(x, y, z))), BlockClass.PASSABLE);
+        BlockState ahead = level.getBlockState(m.set(x, y, z));
+        boolean feet = BlockClass.has(BlockClass.of(ahead), BlockClass.PASSABLE) || y + BlockClass.top(ahead) - pos.y <= stepHeight;
         boolean above = BlockClass.has(BlockClass.of(level.getBlockState(m.set(x, y + 1, z))), BlockClass.PASSABLE)
                 && BlockClass.has(BlockClass.of(level.getBlockState(m.set(x, y + 2, z))), BlockClass.PASSABLE);
         return !feet && above;
@@ -475,7 +478,7 @@ public final class WalkSteer {
      * walk to in a straight line: flat nodes only (no jumps or drops in between), with a clear, floored corridor
      * as wide as the player. Falls back to the current node.
      */
-    static Vec3 lookAhead(BlockGetter level, List<PathNode> path, int index, Vec3 pos) {
+    static Vec3 lookAhead(BlockGetter level, List<PathNode> path, int index, Vec3 pos, float stepHeight) {
         PathNode first = path.get(index);
         Vec3 best = first.center();
         if (first.move() == PathNode.Move.DESCEND && pos.y > first.y() + 0.5) {
@@ -505,7 +508,7 @@ public final class WalkSteer {
             }
             // Steps (slabs, stairs) planned along one axis zigzag up a slope taken at an angle: walk straight up it.
             if (n.y() == first.y() ? !clearLine(level, pos, n.center(), n.y())
-                    : !clearSlope(level, pos, (int) Math.floor(pos.y + 0.01), n.center(), n.y())) {
+                    : !clearSlope(level, pos, (int) Math.floor(pos.y + 0.01), n.center(), n.y(), stepHeight)) {
                 break;
             }
             best = n.center();
@@ -516,9 +519,10 @@ public final class WalkSteer {
     /**
      * True when a 0.6-wide player can walk straight from {@code from} (feet block {@code fromY}) to {@code to} (feet
      * block {@code toY}) over ground that rises or falls gently: along the line the floor under the player never
-     * changes by more than a step-up (0.6) between samples a quarter block apart, with room for the body above it.
+     * rises by more than {@code stepHeight} or falls by more than half a block between samples a quarter block apart, with
+     * room for the body above it.
      */
-    static boolean clearSlope(BlockGetter level, Vec3 from, int fromY, Vec3 to, int toY) {
+    static boolean clearSlope(BlockGetter level, Vec3 from, int fromY, Vec3 to, int toY, float stepHeight) {
         double dx = to.x - from.x;
         double dz = to.z - from.z;
         double len = Math.sqrt(dx * dx + dz * dz);
@@ -535,7 +539,11 @@ public final class WalkSteer {
                 return false;
             }
             double surface = surface(level, x, z, feet);
-            if (!Double.isNaN(last) && Math.abs(surface - last) > 0.6) {
+            if (!Double.isNaN(last) && (surface - last > stepHeight || last - surface > 0.6)) {
+                return false;
+            }
+            // Up a whole block the body rises before it is over it: the head needs the room where it stood, too.
+            if (surface - last > PathSettings.STEP_HEIGHT && !headroom(level, x - dx / steps, z - dz / steps, feet + 1)) {
                 return false;
             }
             for (double ox = -0.3; ox <= 0.3; ox += 0.6) {
@@ -552,6 +560,19 @@ public final class WalkSteer {
             }
             last = surface;
             lastY = feet;
+        }
+        return true;
+    }
+
+    /** True when nothing is in the way of a player's body at (x, z) in the blocks at height {@code y}. */
+    private static boolean headroom(BlockGetter level, double x, double z, int y) {
+        for (double ox = -0.3; ox <= 0.3; ox += 0.6) {
+            for (double oz = -0.3; oz <= 0.3; oz += 0.6) {
+                BlockPos p = new BlockPos((int) Math.floor(x + ox), y, (int) Math.floor(z + oz));
+                if (!BlockClass.has(BlockClass.of(level.getBlockState(p)), BlockClass.PASSABLE)) {
+                    return false;
+                }
+            }
         }
         return true;
     }

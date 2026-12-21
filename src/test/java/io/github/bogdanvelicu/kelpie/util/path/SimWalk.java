@@ -56,7 +56,7 @@ final class SimWalk {
                 Math.max(x, last.x()) + 24, Math.max(y, last.y()) + 12, Math.max(z, last.z()) + 24);
         PathResult r = Pathfinder.search(snap, new net.minecraft.core.BlockPos(x, y, z),
                 Goal.block(new net.minecraft.core.BlockPos(last.x(), last.y(), last.z())),
-                new PathSettings().allowWater(false).applyJumpBoost(stats.jumpBoost() - 1), () -> false, System.nanoTime());
+                new PathSettings().allowWater(false).applyJumpBoost(stats.jumpBoost() - 1).stepHeight(stats.stepHeight()), () -> false, System.nanoTime());
         return r.usable() ? r.nodes() : null;
     }
 

@@ -5,12 +5,17 @@ package io.github.bogdanvelicu.kelpie.util.path;
  * before searching, so callers may reuse/modify an instance afterwards. All costs are in "blocks walked".
  */
 public final class PathSettings {
+    /** How high a player steps up without a jump (blocks), with nothing that raises it. */
+    public static final float STEP_HEIGHT = 0.6F;
+
     /** Highest drop (blocks) the path may take in one step. */
     public int maxFall = 3;
     /** Highest ledge (blocks) the path may jump up onto in one step; see {@link #applyJumpBoost}. */
     public int maxJump = 1;
     /** Raise {@link #maxJump}/{@link #maxFall} to the player's Jump Boost when a walk searches (default on). */
     public boolean useJumpBoost = true;
+    /** Highest rise (blocks) walked up without a jump; a walk sets it to the player's own when it searches. */
+    public float stepHeight = STEP_HEIGHT;
     /** Allow diagonal steps (only when both side cells are clear, so corners are never cut). */
     public boolean allowDiagonal = true;
     /** Allow sprint-jumping across one-block gaps on the same level. */
@@ -128,6 +133,11 @@ public final class PathSettings {
 
     public PathSettings maxJump(int v) {
         maxJump = Math.max(1, v);
+        return this;
+    }
+
+    public PathSettings stepHeight(float v) {
+        stepHeight = v;
         return this;
     }
 
@@ -262,6 +272,7 @@ public final class PathSettings {
         c.maxFall = maxFall;
         c.maxJump = maxJump;
         c.useJumpBoost = useJumpBoost;
+        c.stepHeight = stepHeight;
         c.allowDiagonal = allowDiagonal;
         c.allowGapJumps = allowGapJumps;
         c.allowWater = allowWater;

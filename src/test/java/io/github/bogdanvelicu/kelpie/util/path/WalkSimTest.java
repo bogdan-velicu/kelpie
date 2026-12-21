@@ -197,6 +197,16 @@ class WalkSimTest {
      */
     @Test
     void walksRandomRoutesInTheMines() {
+        walksRandomRoutes(HYPIXEL);
+    }
+
+    /** The same with an Autostep Talisman: whole blocks are walked up. */
+    @Test
+    void walksRandomRoutesInTheMinesWithAutostep() {
+        walksRandomRoutes(AutostepTest.AUTOSTEP);
+    }
+
+    private static void walksRandomRoutes(MoveSim.Stats stats) {
         Path cache = RegionWorld.minesCache();
         Assumptions.assumeTrue(cache != null, "no Mines cache here");
         RegionWorld w = new RegionWorld(cache);
@@ -218,14 +228,15 @@ class WalkSimTest {
             BlockSnapshot snap = w.snapshot(Math.min(a.getX(), b.getX()) - 24, Math.min(a.getY(), b.getY()) - 12,
                     Math.min(a.getZ(), b.getZ()) - 24, Math.max(a.getX(), b.getX()) + 24, Math.max(a.getY(), b.getY()) + 12,
                     Math.max(a.getZ(), b.getZ()) + 24);
-            PathResult r = Pathfinder.search(snap, a, Goal.block(b), new PathSettings().allowWater(false).applyJumpBoost(HYPIXEL.jumpBoost() - 1), () -> false, System.nanoTime());
+            PathResult r = Pathfinder.search(snap, a, Goal.block(b), new PathSettings().allowWater(false).applyJumpBoost(stats.jumpBoost() - 1)
+                    .stepHeight(stats.stepHeight()), () -> false, System.nanoTime());
             if (r.status() != PathResult.Status.FOUND || r.nodes().size() < 6) {
                 continue;
             }
             tried++;
             String trace = System.getProperty("kelpie.walkTrace");
             SimWalk.TRACE = trace != null && a.toShortString().equals(trace);
-            SimWalk.Result res = SimWalk.walk(w, r.nodes(), HYPIXEL, 20 * 30);
+            SimWalk.Result res = SimWalk.walk(w, r.nodes(), stats, 20 * 30);
             SimWalk.TRACE = false;
             if (res.arrived()) {
                 arrived++;
@@ -244,7 +255,7 @@ class WalkSimTest {
                 failures.add(sb.toString());
             }
         }
-        System.out.printf(Locale.ROOT, "Mines on foot: %d/%d routes walked to the end, %.1f s average (%d ms)%n", arrived,
+        System.out.printf(Locale.ROOT, "Mines on foot, " + stats + ": %d/%d routes walked to the end, %.1f s average (%d ms)%n", arrived,
                 tried, arrived == 0 ? 0 : ticks / 20.0 / arrived, (System.nanoTime() - start) / 1_000_000);
         failures.forEach(f -> System.out.println("  " + f));
         assertTrue(tried >= 30, "too few routes found to judge: " + tried);

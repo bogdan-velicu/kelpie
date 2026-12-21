@@ -24,8 +24,8 @@ import java.util.function.BooleanSupplier;
  * the block below is a floor (or the feet are in water). From a node the search may: walk to any of the
  * 4 neighbours, or a diagonal one when both side cells are clear (no corner cutting); <b>ascend</b> one
  * block (a jump; needs headroom above the current node); <b>descend</b> up to {@link PathSettings#maxFall}
- * blocks; <b>gap-jump</b> a one-block hole to the same level; and swim up/down in water. A rise of at most 0.6 blocks
- * (onto a slab, or a stair from its low side) is a <b>step</b>, walked without jumping; jumps cost their air time
+ * blocks; <b>gap-jump</b> a one-block hole to the same level; and swim up/down in water. A rise of at most
+ * {@link PathSettings#stepHeight} (onto a slab, a stair from its low side, or a whole block with an Autostep Talisman) is a <b>step</b>, walked without jumping; jumps cost their air time
  * (long with Jump Boost). With {@link PathSettings#flightRange} set, a <b>flight</b> chains Instant Transmission
  * hops in one of 16 directions at a few pitches from a standing node and falls onto the floor below where it ends;
  * it costs its hops, their mana ({@link PathSettings#manaWeight}) and the fall. Water, lava and
@@ -549,12 +549,20 @@ public final class Pathfinder {
             if (c[2] >= 0 && c[3] >= 0 && floor(nx, y + 1, nz)) {
                 double over = open(x, y + 2, z);
                 if (over >= 0 && over + c[2] + c[3] > 0) {
-                    add(out, nx, y + 1, nz, 1 + over + c[2] + c[3] + jumpCost(1), PathNode.Move.ASCEND);
+                    boolean step = stepsUp(x, y, z, dx, dz);
+                    add(out, nx, y + 1, nz, 1 + over + c[2] + c[3] + (step ? 0 : jumpCost(1)),
+                            step ? PathNode.Move.STEP : PathNode.Move.ASCEND);
                 }
             }
             if (c[0] >= 0 && c[1] >= 0 && c[2] >= 0 && c[0] + c[1] + c[2] > 0 && floor(nx, y - 1, nz)) {
                 add(out, nx, y - 1, nz, 1 + c[0] + c[1] + c[2] + s.fallPenaltyPerBlock, PathNode.Move.DESCEND);
             }
+        }
+
+        /** Whether the floor one level up at (x + dx, z + dz) is low enough to walk onto from (x, y, z). */
+        private boolean stepsUp(int x, int y, int z, int dx, int dz) {
+            double rise = 1 + BlockClass.top(snap.get(x + dx, y, z + dz), dx, dz) - BlockClass.top(snap.get(x, y - 1, z));
+            return rise <= s.stepHeight;
         }
 
         void neighbours(int x, int y, int z, List<Edge> out) {
@@ -578,12 +586,11 @@ public final class Pathfinder {
                 if (!diag && s.dig != null && !inWater) {
                     digs(x, y, z, dx, dz, out);
                 }
-                // A half-block rise (slab, stair from its low side) is stepped up without a jump. The body rises
+                // A low rise (slab, stair from its low side) is stepped up without a jump. The body rises
                 // while still partly over this block: its head needs the room above here too (a ceiling two blocks
                 // up pins the player under it, jumping in place).
                 if (!diag && !inWater && headroom && walkable(nx, y + 1, nz) && floor(x, y, z)) {
-                    double rise = 1 + BlockClass.top(snap.get(nx, y, nz), dx, dz) - BlockClass.top(snap.get(x, y - 1, z));
-                    if (rise <= 0.6) {
+                    if (stepsUp(x, y, z, dx, dz)) {
                         add(out, nx, y + 1, nz, step * 1.05, PathNode.Move.STEP);
                         continue;
                     }

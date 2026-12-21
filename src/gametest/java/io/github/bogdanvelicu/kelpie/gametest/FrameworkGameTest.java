@@ -349,6 +349,32 @@ public class FrameworkGameTest implements FabricClientGameTest {
             world.getServer().runCommand("effect clear @p minecraft:jump_boost");
             world.getConnection().waitForClientboundPackets();
 
+            // ---------------------------------------------------------------- autostep: whole blocks without a jump
+            // The Autostep Talisman raises the step height: the same wall with a block cut off per step is walked up.
+            for (int i = 0; i < 3; i++) {
+                world.getServer().runCommand(fill(bx + 20 + i, FEET + 1 + i, bz + 15, bx + 20 + i, FEET + 3, bz + 33, "minecraft:air"));
+            }
+            world.getServer().runCommand("attribute @p minecraft:step_height base set 1.0");
+            world.getServer().runCommand("tp @p " + (bx + 16.5) + " " + FEET + " " + (bz + 27.5) + " -90 0");
+            world.getConnection().waitForClientboundPackets();
+            context.waitTicks(5);
+            BlockPos top = new BlockPos(bx + 23, FEET + 4, bz + 27);
+            PathExecutor steps = context.computeOnClient(mc -> PathExecutor.walkTo(owner, Goal.block(top)).seed(7));
+            double fastestUp = 0;
+            for (int i = 0; i < 200 && !context.computeOnClient(mc -> steps.isDone()); i++) {
+                context.waitTicks(1);
+                fastestUp = Math.max(fastestUp, context.computeOnClient(mc -> mc.player.getDeltaMovement().y));
+            }
+            String stepsInfo = context.computeOnClient(mc -> steps.state() + " " + steps.failure() + " step height "
+                    + mc.player.maxUpStep() + " path " + steps.path());
+            log("autostep climb: " + stepsInfo);
+            check(context.computeOnClient(mc -> steps.hasArrived()), "autostep climb did not arrive: " + stepsInfo);
+            check(context.computeOnClient(mc -> steps.path().stream().filter(n -> n.move() == PathNode.Move.STEP).count()) == 4,
+                    "autostep path does not walk up the four blocks: " + stepsInfo);
+            check(fastestUp < 0.1, "jumped (" + fastestUp + " up) with autostep: " + stepsInfo);
+            world.getServer().runCommand("attribute @p minecraft:step_height base reset");
+            world.getConnection().waitForClientboundPackets();
+
             // ---------------------------------------------------------------- rotation manager
             Object rotOwner = new Object();
             context.runOnClient(mc -> {

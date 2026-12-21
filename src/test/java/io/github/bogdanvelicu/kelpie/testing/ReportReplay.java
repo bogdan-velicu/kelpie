@@ -2,6 +2,7 @@ package io.github.bogdanvelicu.kelpie.testing;
 
 import io.github.bogdanvelicu.kelpie.util.path.MoveSim;
 import io.github.bogdanvelicu.kelpie.util.path.PathNode;
+import io.github.bogdanvelicu.kelpie.util.path.PathSettings;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,7 +32,7 @@ import java.util.regex.Pattern;
 public record ReportReplay(String name, Vec3 player, float yaw, MoveSim.Stats stats, List<PathNode> path, World world,
                            String expect) {
     private static final Pattern PLAYER = Pattern.compile("^player: (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+)(?: yaw (-?[0-9.]+))?");
-    private static final Pattern STATS = Pattern.compile("^stats: movement speed ([0-9.]+), jump boost (\\d+)");
+    private static final Pattern STATS = Pattern.compile("^stats: movement speed ([0-9.]+), jump boost (\\d+)(?:, step height ([0-9.]+))?");
 
     /** Reads a bug report, or a replay fixture cut from one. */
     public static ReportReplay read(Path file) throws IOException {
@@ -61,7 +62,8 @@ public record ReportReplay(String name, Vec3 player, float yaw, MoveSim.Stats st
             } else if (line.startsWith("expect: ")) {
                 expect = line.substring(8).trim();
             } else if (section.equals("== replay: stats ==") && (m = STATS.matcher(line)).find()) {
-                stats = new MoveSim.Stats(Double.parseDouble(m.group(1)), Integer.parseInt(m.group(2)));
+                stats = new MoveSim.Stats(Double.parseDouble(m.group(1)), Integer.parseInt(m.group(2)),
+                        m.group(3) == null ? PathSettings.STEP_HEIGHT : Float.parseFloat(m.group(3)));
             } else if (section.equals("== replay: path ==") && !line.isBlank() && !line.startsWith("goal ")) {
                 String[] f = line.trim().split(" ");
                 path.add(new PathNode(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]),
