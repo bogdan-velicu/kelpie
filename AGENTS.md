@@ -39,7 +39,8 @@ Guides: [writing a module](docs/AUTHORING.md), [input, aiming, walking, menus](d
 ## Rules
 
 - Fix the cause, not the symptom. A bug fix comes with a replay fixture or unit test that fails without it.
-- One change per pull request, on a branch, never on `main`.
+- One change per pull request, on a branch, never on `main`. Branch names and pull request titles have
+  [fixed forms](CONTRIBUTING.md#branches).
 - Run the gate, and the game test suites for the area you touched. Say which you ran and which you did not. A skipped test is
   not a passed one.
 - Look up Minecraft's signatures with `javap` ([how](docs/AUTHORING.md#8-build-and-verify)); do not guess them.
