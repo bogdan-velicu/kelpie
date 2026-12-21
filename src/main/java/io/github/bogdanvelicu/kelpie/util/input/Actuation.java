@@ -2,6 +2,7 @@ package io.github.bogdanvelicu.kelpie.util.input;
 
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.module.ModuleManager;
+import io.github.bogdanvelicu.kelpie.util.path.PathExecutor;
 import io.github.bogdanvelicu.kelpie.util.rotation.RotationManager;
 import io.github.bogdanvelicu.kelpie.util.world.BlockScanner;
 import io.github.bogdanvelicu.kelpie.util.world.SentChunks;
@@ -12,7 +13,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 
 /**
  * Lifecycle hub for the actuation framework ({@code util/input}, {@code util/rotation},
- * {@code util/world}). Owns the tick ordering and the cleanup contract so the
+ * {@code util/path}, {@code util/world}). Owns the tick ordering and the cleanup contract so the
  * individual subsystems stay simple. Not for modules — they only see the effects:
  *
  * <ul>
@@ -50,6 +51,7 @@ public final class Actuation {
             lastLevel = mc.level;
         }
         io.github.bogdanvelicu.kelpie.util.event.LocationListener.tick();
+        PathExecutor.tickAll();
         InputManager.preTick();
     }
 
@@ -61,20 +63,30 @@ public final class Actuation {
 
     /** Called by {@link Module#setEnabled} when a module turns off. */
     public static void onModuleDisabled(Module module) {
+        PathExecutor.cancelAll(module);
         InputManager.releaseAll(module);
         RotationManager.cancelAll(module);
         BlockScanner.closeAll(module);
     }
 
     /**
-     * Whether something other than {@code asking} plays for the player: a macro. A
+     * Whether something other than {@code asking} plays for the player: a macro, walking or not, or any other walk. A
      * module that only helps the player along must not start moving them then, and stops if it was.
      */
     public static boolean othersInControl(Module asking) {
-        return ModuleManager.inControl(asking) != null;
+        if (ModuleManager.inControl(asking) != null) {
+            return true;
+        }
+        for (PathExecutor p : PathExecutor.active()) {
+            if (p.owner() != asking && !p.isDone()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void onWorldChange(String reason) {
+        PathExecutor.resetAll(reason);
         InputManager.resetAll(reason);
         RotationManager.reset();
         BlockScanner.reset();
