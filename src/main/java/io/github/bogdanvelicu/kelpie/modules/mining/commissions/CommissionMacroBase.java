@@ -1288,7 +1288,7 @@ public abstract class CommissionMacroBase extends Module {
      */
     private void tickAbility(LocalPlayer p) {
         CommissionsMacro sh = shared();
-        if (sh == null || !sh.usePickaxeAbility() || !ability.ready() || ability.swapping() || miner.target() == null) {
+        if (sh == null || !sh.usePickaxeAbility() || !ability.ready() || !io.github.bogdanvelicu.kelpie.util.hypixel.AreaRules.abilitiesWork() || ability.swapping() || miner.target() == null) {
             return;
         }
         if (ability.mayBe("Pickobulus")) {
