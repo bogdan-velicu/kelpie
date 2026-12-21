@@ -161,6 +161,21 @@ public final class RecordingLog {
         write(o);
     }
 
+    private List<String> tab = List.of();
+
+    /** The tab list's widgets (no player entries); written when they change. */
+    public void tab(long t, List<String> lines) {
+        if (lines.equals(tab)) {
+            return;
+        }
+        tab = List.copyOf(lines);
+        JsonObject o = line(t, "tab");
+        com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+        lines.forEach(a::add);
+        o.add("lines", a);
+        write(o);
+    }
+
     /** Something the player wants to remember about this moment. */
     public void note(long t, String text) {
         JsonObject o = line(t, "note");

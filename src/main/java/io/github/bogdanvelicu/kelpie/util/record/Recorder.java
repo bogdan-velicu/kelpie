@@ -162,6 +162,7 @@ public final class Recorder {
         }
         if (ticks % LOOK_EVERY == 0) {
             log.mobs(t, p.getX(), p.getY(), p.getZ(), sightings());
+            log.tab(t, io.github.bogdanvelicu.kelpie.util.hypixel.TabWidgets.current());
             if (mc.gui.screen() == null) {
                 log.inventory(t, inventory(p));
             }
