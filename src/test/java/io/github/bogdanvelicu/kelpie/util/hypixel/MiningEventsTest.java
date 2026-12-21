@@ -113,5 +113,9 @@ class MiningEventsTest {
         assertEquals("Cliffside Veins", MiningEvents.fallenStar());
         MiningEvents.onChat("✯ A Fallen Star has crashed at  Great Ice Wall! Nearby ore and Powder drops are amplified!");
         assertEquals("Great Ice Wall", MiningEvents.fallenStar());
+        assertEquals(new net.minecraft.core.BlockPos(0, 128, 166),
+                io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenAreas.zonePoint(MiningEvents.fallenStar()));
+        assertEquals(new net.minecraft.core.BlockPos(40, 128, 40),
+                io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenAreas.zonePoint("Cliffside Veins"));
     }
 }

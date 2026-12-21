@@ -3,6 +3,8 @@ package io.github.bogdanvelicu.kelpie.module;
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.RotationDebugHud;
+import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro;
+import io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro;
 
 /**
  * The single list of every module: add a {@code register(new YourModule())} line below, in alphabetical
@@ -14,7 +16,9 @@ public final class ModuleRegistry {
     }
 
     public static void registerAll() {
+        register(new CommissionsMacro());
         register(new DebugLogHud());
+        register(new DwarvenCommissionsMacro());
         register(new PathfinderDebugHud());
         register(new RotationDebugHud());
         // --- new modules go here (alphabetical) ---

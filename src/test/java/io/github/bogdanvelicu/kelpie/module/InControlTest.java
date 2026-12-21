@@ -1,10 +1,13 @@
 package io.github.bogdanvelicu.kelpie.module;
 
+import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionMacroBase;
+import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionsMacro;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Which module moves the player right now. */
@@ -34,5 +37,12 @@ class InControlTest {
         assertNull(ModuleManager.inControl(List.of(marks, mines), mines), "itself does not count");
         mines.setEnabled(false);
         assertNull(ModuleManager.inControl(List.of(marks, mines), marks));
+    }
+
+    @Test
+    void everyMacroHasControl() throws Exception {
+        for (Class<?> macro : List.of(CommissionMacroBase.class, CommissionsMacro.class)) {
+            assertNotEquals(Module.class, macro.getMethod("hasControl").getDeclaringClass(), macro.getSimpleName());
+        }
     }
 }
