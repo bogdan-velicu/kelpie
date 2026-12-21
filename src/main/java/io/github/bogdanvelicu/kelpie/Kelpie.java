@@ -81,6 +81,22 @@ public class Kelpie implements ClientModInitializer {
         // Persist once more on a clean shutdown.
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ConfigManager.save());
 
+        // Development bridge (docs/DEV_BRIDGE.md): its classes ship only in builds made with -Pdevbridge, and it
+        // starts only when the JVM has -Dkelpie.devbridge=true.
+        loadDevBridge();
+
         LOGGER.info("Kelpie initialized with {} module(s).", ModuleManager.getModules().size());
+    }
+
+    /** Starts the Dev Bridge when this build contains it (built with -Pdevbridge); a release jar has no such class. */
+    // The class name below is a string: keep it in step with package renames (and with build.gradle's gametest entry).
+    static void loadDevBridge() {
+        try {
+            Class.forName("io.github.bogdanvelicu.kelpie.dev.bridge.DevBridge").getMethod("init").invoke(null);
+        } catch (ClassNotFoundException e) {
+            // release build: no bridge
+        } catch (ReflectiveOperationException e) {
+            LOGGER.error("Dev Bridge failed to start", e);
+        }
     }
 }
