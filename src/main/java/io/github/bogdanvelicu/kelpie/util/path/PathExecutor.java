@@ -1,5 +1,7 @@
 package io.github.bogdanvelicu.kelpie.util.path;
 
+import io.github.bogdanvelicu.kelpie.util.hypixel.AreaRules;
+
 import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.util.input.InputKey;
@@ -392,7 +394,12 @@ public final class PathExecutor {
     private static int jumpBoost() {
         LocalPlayer self = Minecraft.getInstance().player;
         var boost = self == null ? null : self.getEffect(net.minecraft.world.effect.MobEffects.JUMP_BOOST);
-        return boost == null ? -1 : boost.getAmplifier();
+        return boost == null || !AreaRules.jumpBoostWorks() ? -1 : boost.getAmplifier();
+    }
+
+    /** Whether this walk may teleport here: it is allowed to, and abilities work where the player is. */
+    private boolean teleports() {
+        return settings.teleport && AreaRules.abilitiesWork();
     }
 
     private void applyBoost() {
@@ -506,7 +513,7 @@ public final class PathExecutor {
         if (startDirect(start)) {
             return;
         }
-        if (settings.teleport && settings.airTravel && !settings.direct && flightFailures < MAX_FLIGHT_FAILURES) {
+        if (teleports() && settings.airTravel && !settings.direct && flightFailures < MAX_FLIGHT_FAILURES) {
             item = TeleportItem.find();
             itemCheckedAt = ticks;
             // Plan with flights whenever a few hops are affordable; when mana runs out mid-route the walker re-plans on
@@ -876,9 +883,9 @@ public final class PathExecutor {
         if (clickOutcome(p)) {
             return endGlide("three clicks in a row did not move us");
         }
-        if (!settings.teleport || !settings.airTravel || settings.direct || flightFailures >= MAX_FLIGHT_FAILURES || flightIndex >= 0 || hop != null
+        if (!teleports() || !settings.airTravel || settings.direct || flightFailures >= MAX_FLIGHT_FAILURES || flightIndex >= 0 || hop != null
                 || io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() || ticks < glideOffUntil) {
-            return endGlide(!settings.teleport ? "teleport off" : !settings.airTravel || settings.direct ? "ground route only" : flightFailures >= MAX_FLIGHT_FAILURES ? "too many failed flights"
+            return endGlide(!teleports() ? "teleport off" : !settings.airTravel || settings.direct ? "ground route only" : flightFailures >= MAX_FLIGHT_FAILURES ? "too many failed flights"
                     : flightIndex >= 0 ? "a planned flight took over" : hop != null ? "a teleport shortcut took over"
                     : io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() ? "a screen is open" : "paused after refused clicks");
         }
@@ -1113,7 +1120,7 @@ public final class PathExecutor {
     private boolean startDirect(BlockPos start) {
         boolean only = noGround;
         noGround = false;
-        if (!settings.direct || !settings.teleport || lines >= MAX_LINES || !only && ticks < directRetryAt) {
+        if (!settings.direct || !teleports() || lines >= MAX_LINES || !only && ticks < directRetryAt) {
             return false;
         }
         BlockPos to = goal.hint();
@@ -1467,7 +1474,7 @@ public final class PathExecutor {
      * destination is still far, checked every second. True when it did.
      */
     private boolean directBack(LocalPlayer p) {
-        if (!settings.direct || !settings.teleport || direct != Direct.OFF || lines >= MAX_LINES || ticks < directRetryAt
+        if (!settings.direct || !teleports() || direct != Direct.OFF || lines >= MAX_LINES || ticks < directRetryAt
                 || ticks % 20 != 0 || !p.onGround()) {
             return false;
         }
@@ -1509,7 +1516,7 @@ public final class PathExecutor {
 
     /** Looks for a teleport shortcut (every 4 ticks, on the ground, when mana allows); true when one starts. */
     private boolean startHop(Minecraft mc, LocalPlayer p) {
-        if (!settings.teleport || hopCooldown > 0 || hopFailures >= 3 || io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() || !p.onGround()
+        if (!teleports() || hopCooldown > 0 || hopFailures >= 3 || io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() || !p.onGround()
                 || flightIndex >= 0
                 || (ticks & 3) != 0) {
             return false;
@@ -1569,7 +1576,7 @@ public final class PathExecutor {
      * has waited out {@link #MANA_WAIT_TICKS} and mana pays for {@link #MIN_FLIGHT_HOPS} hops. Checked every second.
      */
     private boolean manaBack() {
-        if (!settings.teleport || !settings.airTravel || settings.direct || flightFailures >= MAX_FLIGHT_FAILURES || item == null || !item.hasInstant() || settings.flightRange > 0
+        if (!teleports() || !settings.airTravel || settings.direct || flightFailures >= MAX_FLIGHT_FAILURES || item == null || !item.hasInstant() || settings.flightRange > 0
                 || ticks < manaWaitUntil || ticks % 20 != 0 || path == null || path.size() - index < 24) {
             return false;
         }
@@ -1905,7 +1912,7 @@ public final class PathExecutor {
             speed /= 1.3; // the sprint modifier multiplies the total
         }
         var jump = p.getEffect(net.minecraft.world.effect.MobEffects.JUMP_BOOST);
-        return new MoveSim.Stats(speed, jump == null ? 0 : jump.getAmplifier() + 1);
+        return new MoveSim.Stats(speed, jump == null || !AreaRules.jumpBoostWorks() ? 0 : jump.getAmplifier() + 1);
     }
 
     private static WalkSteer.Body body(LocalPlayer p) {

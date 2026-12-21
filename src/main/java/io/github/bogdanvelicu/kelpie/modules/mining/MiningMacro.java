@@ -838,7 +838,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     // ------------------------------------------------------------------ pickaxe ability / deployable
 
     private void tickAbility(LocalPlayer p) {
-        if (!ability.ready() || ability.swapping() || miner.target() == null) {
+        if (!ability.ready() || !io.github.bogdanvelicu.kelpie.util.hypixel.AreaRules.abilitiesWork() || ability.swapping() || miner.target() == null) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();

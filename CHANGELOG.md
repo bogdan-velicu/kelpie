@@ -10,6 +10,7 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 - Boxes and lines in the world no longer flicker when another mod draws the HUD less often (such as Gnetum), and stay
   when the HUD is hidden.
 - Work repeated every few ticks ran one tick late each time: every tick was every second tick.
+- No teleports, pickaxe ability or Jump Boost climbs in the Jungle Temple, where Hypixel turns them off.
 
 ## [0.1.0] - Unreleased
 
