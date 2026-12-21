@@ -63,6 +63,7 @@ public class Kelpie implements ClientModInitializer {
         io.github.bogdanvelicu.kelpie.util.client.WaypointRun.init();
         io.github.bogdanvelicu.kelpie.util.client.AutoJoin.init();
         io.github.bogdanvelicu.kelpie.util.hypixel.ZoneMap.init();
+        io.github.bogdanvelicu.kelpie.util.hypixel.NpcWatch.init();
 
         // Drive per-tick dispatch + keybind polling from the Fabric client-tick event.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
