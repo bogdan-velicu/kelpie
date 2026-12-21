@@ -64,34 +64,6 @@ public final class HudManager {
         HudElementRegistry.addLast(identifier, element);
     }
 
-    /**
-     * Registers a bare per-frame callback on the HUD layer. Unlike {@link #register}, this draws
-     * nothing itself — it just gives world-space renderers (see {@code util.render.Render3D}) a
-     * reliable "every frame" tick to re-submit their shapes, since this MC era has no
-     * {@code WorldRenderEvents}. Note: the HUD layer is skipped while the HUD is hidden (F1), so the
-     * callback pauses then too.
-     */
-    public static void registerFrameCallback(String id, Runnable perFrame) {
-        Identifier identifier = Identifier.fromNamespaceAndPath("kelpie", id);
-
-        HudElement element = new HudElement() {
-            // Minecraft 26.4: single-arg extractRenderState.
-            public void extractRenderState(GuiGraphicsExtractor extractor) {
-                perFrame.run();
-            }
-
-            // Minecraft 26.2: two-arg extractRenderState.
-            public void extractRenderState(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker) {
-                perFrame.run();
-            }
-
-            public void update(DeltaTracker deltaTracker) {
-            }
-        };
-
-        HudElementRegistry.addLast(identifier, element);
-    }
-
     private static void draw(GuiGraphicsExtractor extractor, BooleanSupplier enabled, HudComponent component) {
         if (!enabled.getAsBoolean() || !component.visible()) {
             return;

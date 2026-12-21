@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Fixed
+
+- Boxes and lines in the world no longer flicker when another mod draws the HUD less often (such as Gnetum), and stay
+  when the HUD is hidden.
+- Work repeated every few ticks ran one tick late each time: every tick was every second tick.
+
 ## [0.1.0] - Unreleased
 
 First public release, alpha, for Minecraft 26.2 and 26.4. The [README](README.md#whats-in-it) says which parts have been

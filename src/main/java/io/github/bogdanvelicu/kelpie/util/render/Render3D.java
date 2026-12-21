@@ -37,8 +37,8 @@ import java.util.function.Consumer;
  * Modules draw on the client <i>tick</i> (20/s), which is slower than the frame
  * rate, so submitting once per tick would strobe. Instead: modules queue shapes
  * each tick, {@link #snapshotTick()} captures that tick's set, and
- * {@link #submitFrame()} re-submits the captured set <b>every frame</b> (driven by
- * a HUD-layer per-frame callback). Alpha is always 1.0 because we never call
+ * {@link #submitFrame()} re-submits the captured set <b>every frame</b>, as the world
+ * render collects its gizmos ({@code LevelRendererGizmoMixin}). Alpha is always 1.0 because we never call
  * {@code fadeOut()}.
  *
  * <p><b>Per-frame shapes.</b> Shapes that must follow the camera or a moving entity
@@ -298,10 +298,11 @@ public final class Render3D {
 
     /**
      * Re-submit the current frame set to the renderer and evaluate the per-frame emitters. Called
-     * every frame by the HUD-layer callback (see {@code HudManager.registerFrameCallback}); must run
-     * each frame because submitted gizmos are one-frame only. Not for modules.
+     * in every frame as the world render collects its gizmos ({@code LevelRendererGizmoMixin}); must
+     * run each frame because submitted gizmos are one-frame only. Not for modules.
      */
     public static void submitFrame() {
+        worldFrames++;
         List<SimpleGizmoCollector.GizmoInstance> current = frame;
         List<Consumer<Float>> emitters = dynamicFrame;
         if (current.isEmpty() && emitters.isEmpty()) {
@@ -311,6 +312,7 @@ public final class Render3D {
         if (mc.level == null) {
             return;
         }
+        submittedFrames++;
         try {
             if (!current.isEmpty()) {
                 mc.levelRenderer.addMainThreadGizmos(current);
@@ -343,6 +345,19 @@ public final class Render3D {
         }
         Vector3fc f = cam.forwardVector();
         return cam.position().add(f.x() * 0.5, f.y() * 0.5, f.z() * 0.5);
+    }
+
+    private static long submittedFrames;
+    private static long worldFrames;
+
+    /** Frames that had shapes to draw so far (test aid). */
+    public static long submittedFrames() {
+        return submittedFrames;
+    }
+
+    /** Frames of the world rendered so far (test aid). */
+    public static long worldFrames() {
+        return worldFrames;
     }
 
     // --- ESP helpers -------------------------------------------------------------------------------

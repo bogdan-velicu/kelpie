@@ -619,6 +619,16 @@ public class FrameworkGameTest implements FabricClientGameTest {
             });
             context.waitTicks(10);
             context.takeScreenshot("fw_05_esp_primitives");
+            // Shapes are drawn in every frame of the world, the HUD hidden too (F1).
+            long shownBefore = context.computeOnClient(mc -> Render3D.submittedFrames());
+            long framesBefore = context.computeOnClient(mc -> Render3D.worldFrames());
+            context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+            context.waitTicks(10);
+            long shownHidden = context.computeOnClient(mc -> Render3D.submittedFrames()) - shownBefore;
+            long framesHidden = context.computeOnClient(mc -> Render3D.worldFrames()) - framesBefore;
+            context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+            check(framesHidden > 0 && shownHidden >= framesHidden - 1,
+                    "ESP drawn in " + shownHidden + " of " + framesHidden + " frames with the HUD hidden");
             drawing.set(false);
 
             // ---------------------------------------------------------------- cleanup contract
