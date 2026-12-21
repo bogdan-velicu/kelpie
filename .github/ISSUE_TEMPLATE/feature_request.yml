@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest a module, a setting or an improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a look at the [roadmap](https://github.com/bogdan-velicu/kelpie/blob/main/ROADMAP.md) first; it may be planned already.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should it do?
+      description: What you do by hand today, and what Kelpie should do instead.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: How it works in the game
+      description: Menus, chat lines, places, items it needs. Screenshots help; remove player names first.
