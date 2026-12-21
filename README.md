@@ -74,12 +74,19 @@ To mine along a route, for example a round of gold or diamond spots:
 | Free Cam | Flies the camera around while your player stays put or a macro keeps running. | Played |
 | Free Look | Looks around your player in third person without turning them; scroll to zoom. | Played |
 | NPC Finder | Marks an NPC and walks you there: `/kelpie findnpc <name>`. Knows over 500 NPCs from a list, whose places can be out of date, and learns every one you come near, also on your own island; for one on another island it offers the warp. | Played |
+| Profit Tracker | Shows what the items you gain are worth and the coins per hour, for a macro run or play by hand. Prices come from the bazaar, with the lowest BIN for items it doesn't sell (see below). | Not tested |
 | Debug Log HUD | Shows what the macros decide, and errors. | Played |
 | Pathfinder Debug HUD | Shows the goal, length and search time of the current walk. | Played |
 | Rotation Debug HUD | Shows where you look and where a macro is turning you. | Simulation |
 
 Around the modules there is a menu with three layouts and [themes you can edit](docs/CLICKGUI_THEMES.md), key binds with
 Ctrl, Shift and Alt, saved routes (`/kelpie routes`), and bug reports.
+
+## What the mod fetches from the internet
+
+Only the Profit Tracker, while it is on: bazaar prices and item names from Hypixel's public API
+(`api.hypixel.net`, every 5 minutes), and the lowest Buy It Now of items the bazaar doesn't sell from Coflnet
+(`sky.coflnet.com`, one item at a time; its Lowest BIN setting turns that off). The requests carry no player data.
 
 ## How it's tested
 

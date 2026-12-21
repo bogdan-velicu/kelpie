@@ -19,5 +19,6 @@
   "key.kelpie.mining_macro": "Toggle Mining Macro",
   "key.kelpie.npc_finder": "Toggle NPC Finder",
   "key.kelpie.pathfinder_debug_hud": "Toggle Pathfinder Debug HUD",
+  "key.kelpie.profit_tracker": "Toggle Profit Tracker",
   "key.kelpie.rotation_debug_hud": "Toggle Rotation Debug HUD"
 }

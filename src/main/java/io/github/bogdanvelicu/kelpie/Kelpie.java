@@ -61,6 +61,7 @@ public class Kelpie implements ClientModInitializer {
         io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.init();
         io.github.bogdanvelicu.kelpie.util.client.WaypointRun.init();
         io.github.bogdanvelicu.kelpie.util.record.Recorder.init();
+        io.github.bogdanvelicu.kelpie.util.record.GainWatcher.init();
         io.github.bogdanvelicu.kelpie.util.client.AutoJoin.init();
         io.github.bogdanvelicu.kelpie.util.hypixel.ZoneMap.init();
         io.github.bogdanvelicu.kelpie.util.hypixel.NpcWatch.init();
@@ -76,6 +77,8 @@ public class Kelpie implements ClientModInitializer {
             io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.tick();
             io.github.bogdanvelicu.kelpie.util.client.WaypointRun.tick();
             io.github.bogdanvelicu.kelpie.util.record.Recorder.tick();
+            io.github.bogdanvelicu.kelpie.util.record.GainWatcher.tick();
+            io.github.bogdanvelicu.kelpie.util.price.ItemPrices.tick();
         });
 
         // Persist once more on a clean shutdown.
