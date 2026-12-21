@@ -85,6 +85,15 @@ public class MinesGameTest implements FabricClientGameTest {
     static int lastLandTick;
     private static boolean hooked;
 
+    /** Turns the server's Aspect of the Void and mana bar on or off, with full mana, for any suite. */
+    static void simulateAotv(boolean on) {
+        hook();
+        mana = MANA_MAX;
+        teleports = 0;
+        lastLanding = null;
+        simulate = on;
+    }
+
     private static void hook() {
         if (hooked) {
             return;
@@ -209,7 +218,7 @@ public class MinesGameTest implements FabricClientGameTest {
         log("PASS");
     }
 
-    private static ItemStack aotv() {
+    static ItemStack aotv() {
         ItemStack s = new ItemStack(Items.DIAMOND_SHOVEL);
         s.set(DataComponents.CUSTOM_NAME, Component.literal("Aspect of the Void"));
         s.set(DataComponents.LORE, new ItemLore(List.of(

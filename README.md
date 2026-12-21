@@ -43,7 +43,7 @@ sped up, and all of Superpairs is. The green highlight comes from another mod.
 | Dwarven Commissions Macro | Does the Dwarven Mines commissions one after another: mines mithril and titanium, hunts mobs, and claims with the Royal Pigeon or at an Emissary. | Played |
 | Mining Macro | Mines the ore you pick: around you, further away on foot, or along a route you saved. | Played |
 | Chest Solver | Opens the treasure chests you uncover in the Crystal Hollows: looks at each spot of the lock, and walks around the chest when the lock is on the other side. Works while you mine by hand. | Played |
-| Nucleus Route | Takes you to the Crystal Nucleus from anywhere in the Crystal Hollows (`/kelpie nucleus`), through the caves and by digging through hard stone. | Played |
+| Nucleus Route | Takes you to the Crystal Nucleus from anywhere in the Crystal Hollows (`/kelpie nucleus`), through the caves and by digging through hard stone, teleporting with an Aspect of the End or Void where it can. | Played |
 
 The macros walk with the pathfinder, Jump Boost included. The commission macros can also teleport with an
 Aspect of the End or Aspect of the Void on your hotbar; that is the default, and Travel Mode changes it. The Mining Macro
