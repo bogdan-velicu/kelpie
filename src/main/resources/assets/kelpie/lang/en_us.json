@@ -3,6 +3,7 @@
   "key.kelpie.auto_ultrasequencer": "Toggle Auto Ultrasequencer",
   "key.kelpie.save_bug_report": "Save Bug Report",
   "key.category.kelpie.modules": "Kelpie",
+  "key.kelpie.toggle_freelook": "Toggle FreeLook",
   "key.kelpie.add_looked_at_block": "Add Looked-At Block",
   "key.kelpie.auto_chronomatron": "Toggle Auto Chronomatron",
   "key.kelpie.auto_experiments": "Toggle Auto Experiments",
@@ -10,6 +11,8 @@
   "key.kelpie.commissions_macro": "Toggle Commissions Macro",
   "key.kelpie.debug_log_hud": "Toggle Debug Log HUD",
   "key.kelpie.dwarven_commissions_macro": "Toggle Dwarven Commissions Macro",
+  "key.kelpie.free_cam": "Toggle Free Cam",
+  "key.kelpie.free_look": "Toggle Free Look",
   "key.kelpie.mining_macro": "Toggle Mining Macro",
   "key.kelpie.pathfinder_debug_hud": "Toggle Pathfinder Debug HUD",
   "key.kelpie.rotation_debug_hud": "Toggle Rotation Debug HUD"
