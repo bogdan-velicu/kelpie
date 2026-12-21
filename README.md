@@ -58,6 +58,12 @@ To mine along a route, for example a round of gold or diamond spots:
    walks through the whole vein at each spot; without it, it mines what it can reach from the spot.
 3. Stand near the route and start the macro. `/kelpie routes` on its own lists the other commands.
 
+### Combat
+
+| Module | What it does | Checked |
+|---|---|---|
+| Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and goes where the next one comes back soonest. Where they spawn is learned as it goes, so it works in any Crystal Hollows lobby. | Simulation |
+
 ### Experimentation Table
 
 | Module | What it does | Checked |

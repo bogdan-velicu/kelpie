@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       full blocks. Fences and walls (top &gt; 1) are neither passable nor standable.</li>
  *   <li>{@link #WATER} / {@link #LAVA} — contains that fluid.</li>
  *   <li>{@link #DANGER} — hurts or traps on contact (fire, magma, cactus, berry bush, campfire,
- *       wither rose, dripstone, cobweb, powder snow).</li>
+ *       wither rose, dripstone, cobweb, powder snow, tripwire).</li>
  * </ul>
  */
 public final class BlockClass {
@@ -40,7 +40,9 @@ public final class BlockClass {
     private static final Set<Block> DANGER_BLOCKS = Set.of(
             Blocks.FIRE, Blocks.SOUL_FIRE, Blocks.MAGMA_BLOCK, Blocks.CACTUS, Blocks.SWEET_BERRY_BUSH,
             Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE, Blocks.WITHER_ROSE, Blocks.POINTED_DRIPSTONE,
-            Blocks.COBWEB, Blocks.POWDER_SNOW);
+            Blocks.COBWEB, Blocks.POWDER_SNOW,
+            // Hypixel hangs traps on tripwires (the Lost Precursor City's Tripwire and Arrow Traps).
+            Blocks.TRIPWIRE);
 
     private BlockClass() {
     }
