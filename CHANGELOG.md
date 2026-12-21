@@ -5,6 +5,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- Nucleus Route: a Travel Mode, set to teleport with an Aspect of the End or Void where it can.
+
 ### Fixed
 
 - Boxes and lines in the world no longer flicker when another mod draws the HUD less often (such as Gnetum), and stay

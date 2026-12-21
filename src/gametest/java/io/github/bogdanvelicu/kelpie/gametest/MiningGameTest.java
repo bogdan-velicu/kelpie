@@ -791,6 +791,26 @@ public class MiningGameTest implements FabricClientGameTest {
         check(waitFor(context, () -> !m.isEnabled(), 500), "nucleus route stuck without its boost: " + context.computeOnClient(mc ->
                 mc.player.position() + " keys " + io.github.bogdanvelicu.kelpie.util.input.InputManager.heldSummary()));
         check(m.lastMessage.contains("Here is the Crystal Nucleus"), "nucleus route without its boost: " + m.lastMessage);
+
+        // Open ground all the way with an Aspect of the Void on the hotbar: it teleports. In the Jungle Temple, where
+        // abilities do nothing, the same way is walked.
+        s.runCommand(fill(530, 105, 505, 580, 105, 521, "minecraft:stone"));
+        s.runCommand(fill(530, 106, 505, 580, 111, 521, "minecraft:air"));
+        s.runOnServer(srv -> SolversGameTest.player(srv).getInventory().setItem(5, MinesGameTest.aotv()));
+        for (String zone : new String[] {"Mithril Deposits", "Jungle Temple"}) {
+            MinesGameTest.simulateAotv(true);
+            context.runOnClient(mc -> HypixelUtil.simulateLocation("Crystal Hollows", zone));
+            tp(context, world, 577.5, 106, 513.5, 90, 0);
+            context.waitTicks(3);
+            enable(context, m, true);
+            long t0 = System.nanoTime();
+            check(waitFor(context, () -> !m.isEnabled(), 600), "nucleus route by AOTV still going in " + zone);
+            int hops = MinesGameTest.teleports;
+            MinesGameTest.simulateAotv(false);
+            log("nucleus route in " + zone + ": " + hops + " teleports, " + (System.nanoTime() - t0) / 1_000_000 + " ms, " + m.lastMessage);
+            check(m.lastMessage.contains("Here is the Crystal Nucleus"), "nucleus route by AOTV in " + zone + ": " + m.lastMessage);
+            check(zone.equals("Jungle Temple") ? hops == 0 : hops > 0, hops + " teleports in " + zone);
+        }
         context.runOnClient(mc -> HypixelUtil.simulateLocation(null, null));
         s.runCommand("clear @p");
         s.runCommand("forceload remove 520 500 590 530");

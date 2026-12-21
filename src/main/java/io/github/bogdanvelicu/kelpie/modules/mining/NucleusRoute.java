@@ -4,7 +4,9 @@ import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.modules.common.MiningCommon;
+import io.github.bogdanvelicu.kelpie.modules.common.TravelMode;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
+import io.github.bogdanvelicu.kelpie.setting.ModeSetting;
 import io.github.bogdanvelicu.kelpie.setting.NumberSetting;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
@@ -13,6 +15,7 @@ import io.github.bogdanvelicu.kelpie.util.input.Actuation;
 import io.github.bogdanvelicu.kelpie.util.path.DigRule;
 import io.github.bogdanvelicu.kelpie.util.path.FarWalk;
 import io.github.bogdanvelicu.kelpie.util.path.Goal;
+import io.github.bogdanvelicu.kelpie.util.path.TeleportItem;
 import io.github.bogdanvelicu.kelpie.util.render.Render3D;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -35,6 +38,13 @@ public class NucleusRoute extends Module {
     static final String PROTECTED = "A magical force surrounding this area prevents you from breaking blocks!";
 
     private final BooleanSetting dig = bool("Dig", "Dig through hard stone where that is shorter than the caves. Off: caves only.", true);
+    private final ModeSetting travelMode = mode("Travel Mode",
+            "Walk: on foot. AOTV: Direct: teleports straight toward the Nucleus where the way is open, and walks or digs "
+                    + "the rest. AOTV: Ground Route: walks, and teleports along the way where that is shorter. Teleporting "
+                    + "needs an Aspect of the End or Void on your hotbar.",
+            new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND}, 1);
+    private final NumberSetting manaReserve = number("Mana Reserve", "Mana a teleport must leave behind; below it you walk.",
+            0, 0, 2000, 10).visibleWhen(() -> TravelMode.teleports(travelMode.getSelected()));
     private final NumberSetting timeout = number("Give Up After", "Stop after this many seconds without getting anywhere.", 15, 10, 60, 1);
 
     private FarWalk walk;
@@ -80,9 +90,14 @@ public class NucleusRoute extends Module {
                 rule = new DigRule(DigRule.HARD_STONE, MiningCommon::toolSlot).except(MIN, MAX);
             }
         }
+        boolean teleport = TravelMode.teleports(travelMode.getSelected());
+        if (teleport && TeleportItem.find() == null) {
+            say("§eNo Aspect of the End or Void on your hotbar, so this walks.");
+        }
         say("On the way to the Crystal Nucleus.");
         walk = FarWalk.start(this, PLATFORMS, rule, () -> end("§aHere is the Crystal Nucleus."),
-                why -> end("§cCan't get you to the Nucleus: " + why + "."));
+                why -> end("§cCan't get you to the Nucleus: " + why + "."))
+                .travel(TravelMode.settings(travelMode.getSelected(), manaReserve.getInt()));
     }
 
     @Override
