@@ -1,8 +1,12 @@
 {
   "key.kelpie.open_menu": "Open ClickGUI",
+  "key.kelpie.auto_ultrasequencer": "Toggle Auto Ultrasequencer",
   "key.kelpie.save_bug_report": "Save Bug Report",
   "key.category.kelpie.modules": "Kelpie",
   "key.kelpie.add_looked_at_block": "Add Looked-At Block",
+  "key.kelpie.auto_chronomatron": "Toggle Auto Chronomatron",
+  "key.kelpie.auto_experiments": "Toggle Auto Experiments",
+  "key.kelpie.auto_superpairs": "Toggle Auto Superpairs",
   "key.kelpie.commissions_macro": "Toggle Commissions Macro",
   "key.kelpie.debug_log_hud": "Toggle Debug Log HUD",
   "key.kelpie.dwarven_commissions_macro": "Toggle Dwarven Commissions Macro",
