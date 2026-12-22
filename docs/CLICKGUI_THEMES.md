@@ -86,6 +86,7 @@ theme name in the editor's title means there are unsaved edits.
 | `kelpie-light` | Light surfaces, teal headers, dark text, outlines, no text shadow. |
 | `midnight-purple` | Deep purple, gradient headers, magenta accent, filled enabled rows, blurred backdrop. |
 | `ocean` | Teal/cyan, underlined headers, pill toggles. |
+| `monochrome` | Black and white only: near-black panels, white headers with black text, white bar on enabled modules, checkboxes. |
 | `high-contrast` | Black and white with yellow, square corners, thick enabled fills, checkboxes, no animation. |
 | `terminal` | Green-on-black, square, outlined, minimal headers, checkboxes. |
 
