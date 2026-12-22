@@ -23,7 +23,7 @@ util/                      Minecraft adapter layer: everything a module needs fr
                            ActionRecorder (bug reports), WaypointRun (recorded runs), AutoJoin (test launches)
   event/                   read-only game event feeds: ChatListener, TitleListener, ParticleListener, SoundListener, ServerTeleports,
                            LocationListener (island and spot), WorldListener (world changes)
-  game/                    world/entity/item readers: EntityUtil, ItemUtil, WorldUtil
+  game/                    world/entity/item readers: EntityUtil, ItemUtil, WorldUtil, Bobber
   hypixel/                 Hypixel/Skyblock state: HypixelUtil (sidebar, area, purse), PlayerListUtil (tab list),
                            ManaTracker and ManaModel, MiningEvents, ZoneMap, SkyblockIsland; where NPCs stand:
                            NpcDirectory (search, shipped list), NpcMemory (seen while playing), NpcWatch (the scan)
@@ -43,6 +43,7 @@ modules/                   the features, grouped by game area
   mining/                  Mining Macro, Chest Solver, Nucleus Route, and what the mining macros share: ores
                            (MiningBlocks), pickaxe ability, cold reset
     commissions/           Dwarven commission macro, Raffle, Emissaries
+  fishing/                 Fishing Macro: bites, sea creatures of a catch, trophy fish
   solvers/                 Experimentation Table solvers
   hud/                     debug panels
   qol/                     Free Cam, Free Look, NPC Finder

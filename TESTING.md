@@ -63,6 +63,7 @@ its end; screenshots are saved in the run folder.
 | `clickgui` | the menu, themes, settings, key binds |
 | `solvers` | the Experimentation Table |
 | `mining` | Mining Macro, commissions, Raffle, Chest Solver, Nucleus Route |
+| `fishing` | Fishing Macro: casting, bites in water and lava, a sea creature and the way back |
 | `recorder` | [recordings](docs/RECORDING.md) of real play |
 | `mines` | routes and travel in the real Dwarven Mines; runs only when named, and needs the Bobby cache |
 | `devbridge` | the [dev bridge](docs/DEV_BRIDGE.md); exists only with `-Pdevbridge` |

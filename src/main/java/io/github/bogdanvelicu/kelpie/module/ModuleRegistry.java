@@ -2,6 +2,7 @@ package io.github.bogdanvelicu.kelpie.module;
 
 import io.github.bogdanvelicu.kelpie.modules.crimson.FactionQuests;
 import io.github.bogdanvelicu.kelpie.modules.combat.MobFarm;
+import io.github.bogdanvelicu.kelpie.modules.fishing.FishingMacro;
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.ProfitTracker;
@@ -38,6 +39,7 @@ public final class ModuleRegistry {
         register(new CommissionsMacro());
         register(new DebugLogHud());
         register(new DwarvenCommissionsMacro());
+        register(new FishingMacro());
         register(new FreeCam());
         register(new Freelook());
         register(new MiningMacro());

@@ -64,6 +64,12 @@ To mine along a route, for example a round of gold or diamond spots:
 |---|---|---|
 | Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and goes where the next one comes back soonest. Where they spawn is learned as it goes, so it works in any Crystal Hollows lobby. | Simulation |
 
+### Fishing
+
+| Module | What it does | Checked |
+|---|---|---|
+| Fishing Macro | Stand at water or lava, look where the bobber should go and switch it on: it casts, reels in at the bite, kills the sea creatures with your Weapon Slot and goes back to the spot. It can stop after a number of one trophy fish, and says at the start when that fish does not bite where you are. | Simulation |
+
 ### Experimentation Table
 
 | Module | What it does | Checked |
