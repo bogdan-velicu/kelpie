@@ -44,13 +44,4 @@ class DojoBoardTest {
         assertFalse(DojoBoard.ends("Party > somebody: CHALLENGE COMPLETED"));
         assertFalse(DojoBoard.ends("challenge accepted"));
     }
-
-    @Test
-    void latencyPrefersWhatIsSetAndSkipsPlaceholders() {
-        assertEquals(80, Latency.roundTripMs(80, 45, 60));
-        assertEquals(45, Latency.roundTripMs(0, 45, 60));
-        assertEquals(60, Latency.roundTripMs(0, 1, 60));
-        assertEquals(Latency.GUESS_MS, Latency.roundTripMs(0, 0, -1));
-        assertEquals(1000, Latency.roundTripMs(0, 60_000, 0));
-    }
 }

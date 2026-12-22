@@ -4,9 +4,8 @@ import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.MacroModule;
 import io.github.bogdanvelicu.kelpie.modules.common.MacroHud;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
-import io.github.bogdanvelicu.kelpie.setting.NumberSetting;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
-import io.github.bogdanvelicu.kelpie.util.client.NetworkStats;
+import io.github.bogdanvelicu.kelpie.util.client.PingMeter;
 import io.github.bogdanvelicu.kelpie.util.event.WorldListener;
 import io.github.bogdanvelicu.kelpie.util.hud.HudComponent;
 import io.github.bogdanvelicu.kelpie.util.hypixel.HypixelUtil;
@@ -55,7 +54,6 @@ public class DojoMacro extends MacroModule<DojoMacro.State> {
             Challenge.TENACITY, TenacityRun::new);
 
     private final Map<Challenge, BooleanSetting> play = new EnumMap<>(Challenge.class);
-    private final NumberSetting ping;
 
     private Challenge challenge;
     private DojoRun run;
@@ -79,8 +77,6 @@ public class DojoMacro extends MacroModule<DojoMacro.State> {
         play(Challenge.SWIFTNESS, "jumps to the lime blocks as they appear");
         play(Challenge.STAMINA, "goes through the holes in the walls");
         play(Challenge.TENACITY, "dodges the fireballs and stays on whole floor");
-        ping = number("Ping", "Your ping in milliseconds, for aiming ahead in Control and Mastery. 0 works it out where the game "
-                + "knows it, else takes " + Latency.GUESS_MS + ".", 0, 0, 500, 10);
         WorldListener.onChange(() -> {
             if (run != null || state == State.SETTLE) {
                 finish("the world changed");
@@ -136,6 +132,7 @@ public class DojoMacro extends MacroModule<DojoMacro.State> {
             return;
         }
         stateTicks++;
+        PingMeter.tick(); // also between tests, so that it is known when one begins
         List<String> sidebar = HypixelUtil.sidebarLines();
         DojoBoard board = DojoBoard.parse(sidebar);
         if (challenge == null) {
@@ -172,11 +169,12 @@ public class DojoMacro extends MacroModule<DojoMacro.State> {
             return;
         }
         arena.player = p;
+        arena.roundTripMs = PingMeter.roundTripMs();
         arena.ticks++;
         run.tick(arena);
         status(arena.status);
         if (arena.ticks % 100 == 0) {
-            DebugLog.log("dojo", challenge.label() + ": " + points + " points after " + arena.ticks / 20 + " s");
+            DebugLog.log("dojo", challenge.label() + ": " + points + " points after " + arena.ticks / 20 + " s, ping " + arena.roundTripMs);
         }
     }
 
@@ -209,12 +207,10 @@ public class DojoMacro extends MacroModule<DojoMacro.State> {
         if (stateTicks < SETTLE_TICKS || !stands && stateTicks < SETTLE_LIMIT) {
             return;
         }
-        int ms = Minecraft.getInstance().hasSingleplayerServer() ? 0
-                : Latency.roundTripMs(ping.getInt(), NetworkStats.tabListPing(), NetworkStats.serverListPing());
-        arena = new Arena(this, p.position(), ms);
+        arena = new Arena(this, p.position());
         run = RUNS.get(challenge).get();
-        DebugLog.log("dojo", String.format(Locale.ROOT, "plays %s from %.1f %.1f %.1f, ping %d (tab list %d, server list %d), speed %.3f",
-                challenge.label(), p.getX(), p.getY(), p.getZ(), ms, NetworkStats.tabListPing(), NetworkStats.serverListPing(),
+        DebugLog.log("dojo", String.format(Locale.ROOT, "plays %s from %.1f %.1f %.1f, ping %d (measured %d), speed %.3f",
+                challenge.label(), p.getX(), p.getY(), p.getZ(), PingMeter.roundTripMs(), PingMeter.measuredMs(),
                 PathExecutor.stats(p).speed()));
         set(State.PLAY);
     }

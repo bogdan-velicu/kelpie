@@ -71,6 +71,11 @@ public abstract class ClientPacketListenerMixin {
         io.github.bogdanvelicu.kelpie.util.world.SentChunks.takenBack(packet.pos().x(), packet.pos().z());
     }
 
+    @Inject(method = "handlePongResponse", at = @At("TAIL"))
+    private void kelpie$onPong(net.minecraft.network.protocol.ping.ClientboundPongResponsePacket packet, CallbackInfo ci) {
+        io.github.bogdanvelicu.kelpie.util.client.PingMeter.answered(packet.time());
+    }
+
     @Inject(method = "handleSetTime", at = @At("TAIL"))
     private void kelpie$onSetTime(ClientboundSetTimePacket packet, CallbackInfo ci) {
         NetworkStats.onTimeUpdate(packet.gameTime());

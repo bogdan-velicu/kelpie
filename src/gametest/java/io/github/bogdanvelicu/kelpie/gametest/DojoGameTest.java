@@ -83,6 +83,11 @@ public class DojoGameTest implements FabricClientGameTest {
                 }
             });
         }
+        int ping = io.github.bogdanvelicu.kelpie.util.client.PingMeter.measuredMs();
+        if (ping < 0) {
+            throw new AssertionError("the server answered no ping");
+        }
+        System.out.println("[gametest] dojo ping measured: " + ping + " ms");
         System.out.println("[gametest] dojo PASS");
     }
 

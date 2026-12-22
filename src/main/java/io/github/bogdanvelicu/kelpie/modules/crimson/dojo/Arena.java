@@ -33,18 +33,17 @@ final class Arena {
     final Module owner;
     /** Where the player stood when the test began: the middle of the floor. */
     final Vec3 middle;
-    /** Milliseconds to the server and back. */
-    final int roundTripMs;
+    /** Milliseconds to the server and back, as last measured. */
+    int roundTripMs;
     LocalPlayer player;
     /** Ticks since the test began. */
     int ticks;
     String status = "";
     private int nothing;
 
-    Arena(Module owner, Vec3 middle, int roundTripMs) {
+    Arena(Module owner, Vec3 middle) {
         this.owner = owner;
         this.middle = middle;
-        this.roundTripMs = roundTripMs;
     }
 
     /** The y of the player's feet on the floor, as a block. */
