@@ -36,6 +36,13 @@ public class MobFarmGameTest implements FabricClientGameTest {
             int kills = context.computeOnClient(mc -> farm.kills());
             String state = context.computeOnClient(mc -> farm.isEnabled() + " " + farm.state() + " " + farm.lastMessage());
             check(kills == 3, "killed " + kills + " of 3 in " + waited + " ticks; " + state);
+            // The round is worked out on another thread in real time, which a sped-up run on a busy computer outpaces.
+            long until = System.nanoTime() + 20_000_000_000L;
+            while (context.computeOnClient(mc -> "WAIT".equals(String.valueOf(farm.state()))) && System.nanoTime() < until) {
+                context.waitTicks(5);
+            }
+            check(context.computeOnClient(mc -> "ROAM".equals(String.valueOf(farm.state()))), "not roaming 20 s after the last kill; "
+                    + context.computeOnClient(mc -> farm.state() + " " + farm.lastMessage()));
             double walked = 0;
             int still = 0;
             for (int i = 0; i < 40; i++) {
