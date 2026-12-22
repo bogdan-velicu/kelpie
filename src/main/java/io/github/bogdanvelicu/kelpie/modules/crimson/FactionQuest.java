@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.modules.crimson;
 
+import io.github.bogdanvelicu.kelpie.util.hypixel.HypixelUtil;
 import io.github.bogdanvelicu.kelpie.util.hypixel.TabWidgets;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,8 +27,41 @@ public record FactionQuest(String name, int amount, boolean done, Kind kind) {
             "Barbarian Duke X", new BlockPos(-535, 118, -902),
             "Ashfang", new BlockPos(-484, 136, -1015),
             "Magma Boss", new BlockPos(-368, 63, -804));
+    /**
+     * Where to stand for the Magma Boss: on the platform in the lava, off its middle (which is a pool). No way leads
+     * there on foot; it takes teleports over the gap.
+     */
+    static final BlockPos MAGMA_PLATFORM = new BlockPos(-368, 63, -790);
     static final BlockPos DOJO = new BlockPos(-235, 109, -597);
     static final BlockPos KUUDRA = new BlockPos(-372, 114, -1034);
+
+    /** The two factions, and where each one's Town Board is. */
+    public enum Side {
+        MAGE("Mage", new BlockPos(-122, 93, -755)), BARBARIAN("Barbarian", new BlockPos(-582, 100, -688));
+
+        final String label;
+        /** In front of the Town Board, feet. */
+        final BlockPos board;
+
+        Side(String label, BlockPos board) {
+            this.label = label;
+            this.board = board;
+        }
+
+        /** The player's faction, by the reputation the tab list shows; null when it shows none, or both. */
+        public static Side of(List<String> tab) {
+            Side found = null;
+            for (Side side : values()) {
+                if (tab.stream().anyMatch(l -> HypixelUtil.strip(l).strip().startsWith(side.label + " Reputation"))) {
+                    if (found != null) {
+                        return null;
+                    }
+                    found = side;
+                }
+            }
+            return found;
+        }
+    }
 
     /** The quests in a tab list (formatting may still be in it). */
     public static List<FactionQuest> parse(List<String> tab) {
@@ -70,13 +104,18 @@ public record FactionQuest(String name, int amount, boolean done, Kind kind) {
         };
     }
 
+    /** Where to stand to fight a miniboss; null for the other quests. */
+    BlockPos stand() {
+        return kind != Kind.MINIBOSS ? null : name.equals("Magma Boss") ? MAGMA_PLATFORM : MINIBOSSES.get(name);
+    }
+
     /** What to do for it, in a few words. */
     public String hint() {
         if (done) {
             return "done: hand it in at the Town Board";
         }
         return switch (kind) {
-            case MINIBOSS -> "kill it " + (amount > 1 ? amount + " times " : "") + "(Mob Farm, Mobs \"" + name + "\")";
+            case MINIBOSS -> "kill it " + (amount > 1 ? amount + " times " : "") + "(Faction Dailies can)";
             case KUUDRA -> "at the Kuudra portal";
             case DOJO -> "at the Dojo";
             case RESCUE -> "rescue mission";

@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.module;
 
+import io.github.bogdanvelicu.kelpie.modules.crimson.FactionDailies;
 import io.github.bogdanvelicu.kelpie.modules.crimson.FactionQuests;
 import io.github.bogdanvelicu.kelpie.modules.combat.MobFarm;
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
@@ -41,6 +42,7 @@ public final class ModuleRegistry {
         register(new FreeCam());
         register(new Freelook());
         register(new MiningMacro());
+        register(new FactionDailies());
         register(new FactionQuests());
         register(new MobFarm());
         register(new NpcFinder());

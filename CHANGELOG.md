@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- Faction Dailies: does the Crimson Isle daily faction quests that ask for a miniboss, and claims finished quests at your
+  faction's Town Board. It walks there, waits for the boss and kills it. Ashfang and the Magma Boss are off by default. It
+  never warps and never hands in items; the quests it can't do are listed at the end.
+
 ## [0.1.0] - 2026-12-22
 
 First public release, alpha, for Minecraft 26.2 and 26.4. The [README](README.md#whats-in-it) says which parts have been

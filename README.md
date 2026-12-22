@@ -63,6 +63,7 @@ To mine along a route, for example a round of gold or diamond spots:
 | Module | What it does | Checked |
 |---|---|---|
 | Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and goes where the next one comes back soonest. Where they spawn is learned as it goes, so it works in any Crystal Hollows lobby. | Simulation |
+| Faction Dailies | Does your Crimson Isle daily faction quests that ask for a miniboss: walks there, waits for it, kills it, and claims finished quests at your faction's Town Board. The other quests are left to you. | Simulation |
 
 ### Experimentation Table
 
