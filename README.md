@@ -34,6 +34,7 @@ sped up, and all of Superpairs is. The green highlight comes from another mod.
 - **Played**: development builds of it have run on Hypixel. Parts were reworked for 0.1.0 and have since only been tested
   in simulation.
 - **Simulation**: automated tests only, in a singleplayer world that imitates Hypixel. Not yet played on Hypixel.
+- **Unit tests**: only its rules are tested, such as reading a chat or tab line. Not yet tried in a world.
 
 ### Mining
 
@@ -43,12 +44,11 @@ sped up, and all of Superpairs is. The green highlight comes from another mod.
 | Dwarven Commissions Macro | Does the Dwarven Mines commissions one after another: mines mithril and titanium, hunts mobs, and claims with the Royal Pigeon or at an Emissary. | Played |
 | Mining Macro | Mines the ore you pick: around you, further away on foot, or along a route you saved. | Played |
 | Chest Solver | Opens the treasure chests you uncover in the Crystal Hollows: looks at each spot of the lock, and walks around the chest when the lock is on the other side. Works while you mine by hand. | Played |
-| Nucleus Route | Takes you to the Crystal Nucleus from anywhere in the Crystal Hollows (`/kelpie nucleus`), through the caves and by digging through hard stone, teleporting with an Aspect of the End or Void where it can. | Played |
-| Nucleus Route | Takes you to the Crystal Nucleus from anywhere in the Crystal Hollows (`/kelpie nucleus`), through the caves and by digging through hard stone. | Played |
-| Pass Renewal | Off unless you switch it on. Buys a new 6 hour Crystal Hollows pass for 10,000 coins when yours is about to run out, as clicking the line in chat does: it sends that command for you, once, and only with the coins in your purse. | Not tested |
+| Nucleus Route | Takes you to the Crystal Nucleus from anywhere in the Crystal Hollows (`/kelpie nucleus`), through the caves and by digging through hard stone, teleporting with an Aspect of the End or Void where it can. | Played (teleports: simulation) |
+| Pass Renewal | Off unless you switch it on. Buys a new 6 hour Crystal Hollows pass for 10,000 coins when yours is about to run out, as clicking the line in chat does: it sends that command for you, once, and only with the coins in your purse. | Unit tests |
 
-The macros walk with the pathfinder, which uses your speed, Jump Boost and Autostep Talisman. The commission macros can also teleport with an
-Aspect of the End or Aspect of the Void on your hotbar; that is the default, and Travel Mode changes it. The Mining Macro
+The macros walk with the pathfinder, which uses your speed, Jump Boost and Autostep Talisman. The commission macros can
+also teleport with an Aspect of the End or Aspect of the Void on your hotbar; that is the default, and Travel Mode changes it. The Mining Macro
 has a Travel Mode for its routes too, set to Walk until you change it (teleporting there: simulation only).
 
 To mine along a route, for example a round of gold or diamond spots:
@@ -77,11 +77,11 @@ To mine along a route, for example a round of gold or diamond spots:
 
 | Module | What it does | Checked |
 |---|---|---|
-| Faction Quests | Shows your Crimson Isle daily faction quests from the tab list, what each one needs, and marks where the miniboss, Dojo and Kuudra quests are done. | Simulation |
+| Faction Quests | Shows your Crimson Isle daily faction quests from the tab list, what each one needs, and marks where the miniboss, Dojo and Kuudra quests are done. | Unit tests |
 | Free Cam | Flies the camera around while your player stays put or a macro keeps running. | Played |
 | Free Look | Looks around your player in third person without turning them; scroll to zoom. | Played |
 | NPC Finder | Marks an NPC and walks you there: `/kelpie findnpc <name>`. Knows over 500 NPCs from a list, whose places can be out of date, and learns every one you come near, also on your own island; for one on another island it offers the warp. | Played |
-| Profit Tracker | Shows what the items you gain are worth and the coins per hour, for a macro run or play by hand. Prices come from the bazaar, with the lowest BIN for items it doesn't sell (see below). | Not tested |
+| Profit Tracker | Shows what the items you gain are worth and the coins per hour, for a macro run or play by hand. Prices come from the bazaar, with the lowest BIN for items it doesn't sell (see below). | Simulation |
 | Debug Log HUD | Shows what the macros decide, and errors. | Played |
 | Pathfinder Debug HUD | Shows the goal, length and search time of the current walk. | Played |
 | Rotation Debug HUD | Shows where you look and where a macro is turning you. | Simulation |
@@ -106,7 +106,7 @@ Only the Profit Tracker, while it is on: bazaar prices and item names from Hypix
 - **Game tests** start a real client and play the macros in a singleplayer world with stand-ins for Hypixel's menus, chat
   and scoreboard.
 
-Playing and the game tests have mostly happened on Minecraft 26.2. On 26.4 the mod builds and passes the unit tests.
+All playing on Hypixel has happened on Minecraft 26.2. On 26.4 the mod passes the unit tests and the game tests.
 [TESTING.md](TESTING.md) has the commands.
 
 ## Install
