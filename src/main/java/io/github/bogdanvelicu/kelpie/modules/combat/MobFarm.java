@@ -14,6 +14,8 @@ import io.github.bogdanvelicu.kelpie.util.hypixel.HypixelUtil;
 import io.github.bogdanvelicu.kelpie.util.input.InputManager;
 import io.github.bogdanvelicu.kelpie.util.path.Goal;
 import io.github.bogdanvelicu.kelpie.util.path.PathExecutor;
+import io.github.bogdanvelicu.kelpie.util.path.Pathfinder;
+import io.github.bogdanvelicu.kelpie.util.path.RoamPoints;
 import io.github.bogdanvelicu.kelpie.util.render.Render3D;
 import io.github.bogdanvelicu.kelpie.util.rotation.RotationManager;
 import io.github.bogdanvelicu.kelpie.util.world.EntityScanner;
@@ -22,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -31,12 +34,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Kills the mobs named in its setting around where it was started, over and over: the nearest one in sight, else
- * walks to the spot where one is back soonest ({@link SpawnMemory}, learned in this lobby). Nothing about where mobs
- * are is fixed, so it works wherever Hypixel put the place this time (the Crystal Hollows' Lost Precursor City moves
+ * walks on along a round of the places where they turn up ({@link FarmRoute}, learned in this lobby). They appear as
+ * the player comes near, so it never stands waiting for one. Nothing about where mobs are is fixed, so it works wherever Hypixel put the place this time (the Crystal Hollows' Lost Precursor City moves
  * from lobby to lobby). Stops when the player ends up far from where it started (death, a warp).
  */
 public class MobFarm extends MacroModule<MobFarm.State> {
-    enum State { IDLE, FIGHT, WALK, WAIT }
+    enum State { IDLE, FIGHT, ROAM, WAIT }
 
     /** The player further than this beyond the area means they were moved off: a death, a warp. */
     static final double LEFT_MARGIN = 40;
@@ -56,11 +59,14 @@ public class MobFarm extends MacroModule<MobFarm.State> {
             "The hotbar slot (1 to 9) of what to hit with; 0 keeps what you hold.", 0, 0, 9, 1);
 
     private BlockPos home;
-    private SpawnMemory memory = new SpawnMemory();
+    /** The points around the start, once worked out; null until then. */
+    private FarmRoute route;
+    private CompletableFuture<RoamPoints> finding;
     private Engage engage;
     private Entity target;
     private PathExecutor walker;
-    private SpawnMemory.Spot walkingTo;
+    /** The point of the route being walked to; -1 = none. */
+    private int walkingTo = -1;
     private final Map<Integer, Long> skipped = new HashMap<>();
     /** Mobs of the farm in sight last look, by entity id: where, and whether already counted as dead. */
     private final Map<Integer, Vec3> inSight = new HashMap<>();
@@ -68,7 +74,7 @@ public class MobFarm extends MacroModule<MobFarm.State> {
 
     public MobFarm() {
         super("Mob Farm", Category.SKILLS,
-                "Kills the mobs you name around where you start it, and goes where they come back soonest. "
+                "Kills the mobs you name around where you start it, and keeps walking round the places where they appear. "
                         + "Automatons in the Lost Precursor City, Smoldering Blazes for a faction quest.",
                 State.IDLE);
     }
@@ -81,7 +87,9 @@ public class MobFarm extends MacroModule<MobFarm.State> {
             return;
         }
         home = p.blockPosition();
-        memory = new SpawnMemory();
+        route = null;
+        BlockPos start = Pathfinder.playerStart();
+        finding = RoamPoints.around(start == null ? home : start, radius.getDouble());
         skipped.clear();
         inSight.clear();
         kills = 0;
@@ -142,7 +150,13 @@ public class MobFarm extends MacroModule<MobFarm.State> {
             stop("§cMob Farm: name the mobs to kill in its Mobs setting.");
             return;
         }
-        look(p, names, now);
+        if (route == null && finding != null && finding.isDone()) {
+            plan(finding.join());
+        }
+        look(p, names);
+        if (route != null) {
+            route.playerAt(p.getX(), p.getY(), p.getZ(), now);
+        }
         skipped.values().removeIf(until -> until < now);
 
         if (target != null && (target.isRemoved() || target instanceof LivingEntity l && l.isDeadOrDying())) {
@@ -158,14 +172,22 @@ public class MobFarm extends MacroModule<MobFarm.State> {
             fight(p);
             return;
         }
-        patrol(p, now);
+        roam(now);
+    }
+
+    private void plan(RoamPoints found) {
+        finding = null;
+        route = new FarmRoute(found.points().stream()
+                .map(b -> new double[] {b.getX() + 0.5, b.getY(), b.getZ() + 0.5}).toList(), found.cost(), radius.getDouble());
+        inSight.values().forEach(at -> route.mobAt(at.x, at.y, at.z));
+        DebugLog.log("mob-farm", found.points().size() + " points to walk to around " + home.toShortString());
     }
 
     /**
      * Notes where the farm's mobs are, and which of those in sight last time have died since: dying now, or gone
      * from close by ({@value #GONE_NEAR} blocks; further off a mob may only have left the client's view).
      */
-    private void look(LocalPlayer p, List<String> names, long now) {
+    private void look(LocalPlayer p, List<String> names) {
         Map<Integer, Vec3> seenNow = new HashMap<>();
         for (Entity e : EntityScanner.query().around(Vec3.atCenterOf(home)).within(radius.getDouble() + 16)
                 .where(e -> isFarmedBody(e, names)).list()) {
@@ -173,24 +195,25 @@ public class MobFarm extends MacroModule<MobFarm.State> {
             if (dying) {
                 Vec3 was = inSight.remove(e.getId());
                 if (was != null) {
-                    died(e.position(), now);
+                    died(e.position());
                 }
                 continue;
             }
-            memory.seen(e.getX(), e.getY(), e.getZ(), now);
+            if (route != null) {
+                route.mobAt(e.getX(), e.getY(), e.getZ());
+            }
             seenNow.put(e.getId(), e.position());
         }
         inSight.forEach((id, was) -> {
             if (!seenNow.containsKey(id) && was.distanceTo(p.position()) <= GONE_NEAR) {
-                died(was, now);
+                died(was);
             }
         });
         inSight.clear();
         inSight.putAll(seenNow);
     }
 
-    private void died(Vec3 at, long now) {
-        memory.died(at.x, at.y, at.z, now);
+    private void died(Vec3 at) {
         kills++;
         DebugLog.log("mob-farm", "died at " + BlockPos.containing(at).toShortString() + ", kills " + kills);
     }
@@ -218,28 +241,43 @@ public class MobFarm extends MacroModule<MobFarm.State> {
         }
     }
 
-    private void patrol(LocalPlayer p, long now) {
-        SpawnMemory.Spot spot = memory.next(p.getX(), p.getY(), p.getZ(), now);
-        if (spot == null) {
-            cancelWalk();
-            set(State.WAIT, memory.size() == 0 ? "No " + mobs.get() + " seen yet. Kills: " + kills + "."
-                    : "Waiting for one to come back. Kills: " + kills + ".");
+    /** Walks on along the round. A point counts as reached a little before it, so the walk goes on without a stop. */
+    private void roam(long now) {
+        if (route == null) {
+            set(State.WAIT, "Looking around. Kills: " + kills + ".");
             return;
         }
-        BlockPos at = BlockPos.containing(spot.x, spot.y, spot.z);
-        if (Math.sqrt(p.blockPosition().distSqr(at)) <= 4) {
+        int next = route.next(now);
+        if (next < 0) {
             cancelWalk();
-            int wait = (int) Math.ceil(memory.secondsUntil(spot, now));
-            set(State.WAIT, "Back in " + wait + " s. Kills: " + kills + ".");
+            set(State.WAIT, "No " + mobs.get() + " around here. Kills: " + kills + ".");
             return;
         }
-        if (walker == null || walker.isDone() || walkingTo != spot) {
-            if (walker != null && walker.state() == PathExecutor.State.FAILED && walkingTo == spot) {
-                memory.died(spot.x, spot.y, spot.z, now); // can't get there now: look elsewhere for a while
-            }
-            walkingTo = spot;
-            walker = PathExecutor.walkTo(this, Goal.near(at, 3));
-            set(State.WALK, "To where one comes back next. Kills: " + kills + ".");
+        if (walker != null && walkingTo == next && walker.state() == PathExecutor.State.FAILED) {
+            DebugLog.log("mob-farm", "no way to a point of the round; leaving it out");
+            route.failed(next, now);
+            cancelWalk();
+            return;
+        }
+        if (walker == null || walker.isDone() || walkingTo != next) {
+            double[] at = route.at(next);
+            walkingTo = next;
+            walker = PathExecutor.walkTo(this, Goal.near(BlockPos.containing(at[0], at[1], at[2]), 3));
+            set(State.ROAM, "Going round " + route.loop().size() + " points, " + Math.round(route.length())
+                    + " blocks. Kills: " + kills + ".");
+        }
+        drawRound();
+    }
+
+    private void drawRound() {
+        List<Vec3> line = new ArrayList<>();
+        for (int i : route.loop()) {
+            double[] at = route.at(i);
+            line.add(new Vec3(at[0], at[1] + 0.2, at[2]));
+        }
+        if (line.size() > 1) {
+            line.add(line.get(0));
+            Render3D.polyline(line, 0x8055AAFF, true);
         }
     }
 
@@ -255,7 +293,7 @@ public class MobFarm extends MacroModule<MobFarm.State> {
         if (walker != null) {
             walker.cancel();
             walker = null;
-            walkingTo = null;
+            walkingTo = -1;
         }
     }
 

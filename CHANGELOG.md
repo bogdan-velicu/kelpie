@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Changed
+
+- Mob Farm keeps walking a round of the places where mobs turn up instead of waiting for one to come back: they appear as
+  you come near. It works the round out from the ground around where you start it, tries the ground next to where it finds
+  mobs, leaves out what stays empty, and shows the round in the world.
+
 ## [0.1.0] - 2026-12-22
 
 First public release, alpha, for Minecraft 26.2 and 26.4. The [README](README.md#whats-in-it) says which parts have been
