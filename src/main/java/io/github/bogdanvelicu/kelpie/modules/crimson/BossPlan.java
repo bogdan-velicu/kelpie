@@ -21,11 +21,11 @@ final class BossPlan {
      *
      * @param backAt when a boss killed on this run is back (ms), by name
      */
-    static FactionQuest next(List<FactionQuest> quests, Predicate<String> allowed, Map<String, Long> backAt, BlockPos from, long now) {
+    static FactionQuest next(List<FactionQuest> quests, Predicate<FactionQuest> allowed, Map<String, Long> backAt, BlockPos from, long now) {
         FactionQuest best = null;
         double bestWait = Double.MAX_VALUE;
         for (FactionQuest q : quests) {
-            if (q.done() || q.kind() != FactionQuest.Kind.MINIBOSS || !allowed.test(q.name())) {
+            if (q.done() || q.kind() != FactionQuest.Kind.MINIBOSS || !allowed.test(q)) {
                 continue;
             }
             double walk = Math.sqrt(q.stand().distSqr(from)) * DETOUR / BLOCKS_PER_SECOND;

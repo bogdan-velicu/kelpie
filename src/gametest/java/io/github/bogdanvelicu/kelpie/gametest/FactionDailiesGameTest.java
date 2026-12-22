@@ -22,7 +22,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Faction Dailies in a real world, at the places it knows: it walks to Bladesoul's spot, waits for him, kills him and
- * leaves the NPC of the same name alone; then, in front of a Town Board built as the Barbarian one is, it opens the
+ * leaves the NPC of the same name alone. The tab list keeps showing the quest as open, as it may until the claim. Then, in front of a Town Board built as the Barbarian one is, it opens the
  * icons, claims the finished quest and clicks nothing else. The menus are made up: what Hypixel's hold is not known yet.
  */
 public class FactionDailiesGameTest implements FabricClientGameTest {
@@ -85,15 +85,18 @@ public class FactionDailiesGameTest implements FabricClientGameTest {
                 "waits somewhere else");
         summon(server, -297, 82, -513, "﴾ [Lv200] Bladesoul 50M/50M❤ ﴿");
         await(context, 600, () -> dailies.kills() == 1, dailies, "kills Bladesoul");
-        // The quest is done now; to the board, which stands far off here: put the player near it.
+        server.runCommand("tellraw @p \"      BLADESOUL DOWN!\"");
+        // To the board, which stands far off here: put the player near it.
         server.runCommand("tp @p -571.5 100 -687.5 90 0");
-        tab(context, "✔ Bladesoul", "✖ Wither Soul x10");
+        tab(context, "✖ Bladesoul", "✖ Wither Soul x10", "✖ Magma Boss");
         await(context, 900, () -> !dailies.isEnabled(), dailies, "finishes");
         String end = context.computeOnClient(mc -> dailies.lastMessage());
         check(context.computeOnClient(mc -> dailies.claimed()) == 1, "claimed " + dailies.claimed() + ": " + end + ", opened " + OPENED);
         check(CLICKED.equals(List.of("icon " + DONE_ICON + " slot 22")), "clicked " + CLICKED);
         check(OPENED.equals(List.of(0, 1, 2, 3)), "each icon once, up to the claimed one; opened " + OPENED);
-        check(end.contains("Left to you: Wither Soul x10"), end);
+        check(end.contains("Left to you: Wither Soul x10, Magma Boss"), end);
+        check(end.contains("Switched off in the settings: Fight Magma Boss"), end);
+        check(context.computeOnClient(mc -> dailies.kills()) == 1, "killed again");
         System.out.println("[gametest] faction dailies ok, opened " + OPENED + ": " + end);
     }
 

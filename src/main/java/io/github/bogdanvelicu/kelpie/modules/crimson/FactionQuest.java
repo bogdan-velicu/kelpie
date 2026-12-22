@@ -112,7 +112,7 @@ public record FactionQuest(String name, int amount, boolean done, Kind kind) {
     /** What to do for it, in a few words. */
     public String hint() {
         if (done) {
-            return "done: hand it in at the Town Board";
+            return kind == Kind.FETCH_OR_FISH ? "done" : "done: claim it at the Town Board"; // handing in items claims it too
         }
         return switch (kind) {
             case MINIBOSS -> "kill it " + (amount > 1 ? amount + " times " : "") + "(Faction Dailies can)";

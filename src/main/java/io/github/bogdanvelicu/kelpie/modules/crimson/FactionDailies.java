@@ -57,9 +57,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     static final double BOSS_RANGE = 45;
     /** On the way there, a boss this near (blocks) is fought at once. */
     static final double SIGHT = 20;
-    /** A boss that vanishes this near (blocks) died. */
-    static final double GONE_NEAR = 32;
-    /** Ticks the tab list gets to show a kill. */
+    /** Ticks the chat and the tab list get to show a kill. */
     static final int SETTLE_TICKS = 60;
     /** Ticks the tab list gets to show any quest at all. */
     static final int TAB_TICKS = 100;
@@ -72,8 +70,10 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     static final double ARRIVE_SLACK = 0.6;
     /** Deaths at one boss before it is left to the player. */
     static final int MAX_DEATHS = 2;
-    /** Times a boss may turn out of reach before it is left to the player. */
-    static final int MAX_UNREACHABLE = 3;
+    /** Ticks a boss may stay out of reach before it is left to the player: some dive or fly for a while. */
+    static final int OUT_OF_REACH_TICKS = 20 * 20;
+    /** Ticks between two tries to get to a boss that was out of reach. */
+    static final int RETRY_TICKS = 20;
     static final float AIM_SPEED = 20f;
     static final int CLICK_GAP = 4;
     /** The Magma Boss' platform, which only teleports lead to and from. */
@@ -108,7 +108,12 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     private int kills;
     private int claimed;
     private int deaths;
-    private int unreachable;
+    /** The tick since which the boss was not hit, and the next one to try to get to it; -1 for none. */
+    private int outOfReachSince;
+    private int retryAt;
+    /** The boss was seen dying; false when it only went away. */
+    private boolean sawDying;
+    private final BossTally tally = new BossTally();
     private final Map<String, Long> backAt = new HashMap<>();
     private final Set<String> skipped = new HashSet<>();
     /** Quests that were done when the board was last visited: seen to, claimed or not. */
@@ -132,6 +137,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     private int claimClicks;
     private int claimedAt;
     private int claimedHere;
+    private int lastClaimAt;
 
     public FactionDailies() {
         super("Faction Dailies", Category.SKILLS,
@@ -163,7 +169,8 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
         weaponSlot = weapon.getInt() > 0 ? weapon.getInt() - 1 : p.getInventory().getSelectedSlot();
         quests = List.of();
         side = null;
-        kills = claimed = deaths = unreachable = ticks = 0;
+        kills = claimed = deaths = ticks = 0;
+        tally.clear();
         backAt.clear();
         skipped.clear();
         seenTo.clear();
@@ -215,6 +222,9 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
             case FIGHT -> fight(p);
             case SETTLE -> {
                 if (stateTicks > SETTLE_TICKS || bossDone()) {
+                    if (sawDying || bossDone()) {
+                        countKill();
+                    }
                     set(State.CHOOSE);
                 }
             }
@@ -255,7 +265,8 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
         FactionQuest next = BossPlan.next(quests, this::fights, backAt, p.blockPosition(), Clock.now());
         if (next != null) {
             if (boss == null || !boss.name().equals(next.name())) {
-                deaths = unreachable = 0;
+                deaths = 0;
+                outOfReachSince = -1;
             }
             boss = next;
             boolean platform = next.stand().equals(FactionQuest.MAGMA_PLATFORM);
@@ -270,7 +281,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
             return;
         }
         boss = null;
-        if (claim.isEnabled() && quests.stream().anyMatch(q -> q.done() && !seenTo.contains(q.name()))) {
+        if (claim.isEnabled() && claimsDue() > 0) {
             if (side == null) {
                 finish("§eThe tab list doesn't show which faction you are in (its reputation widget is off), so claim at the "
                         + "Town Board yourself.");
@@ -284,9 +295,19 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
         finish("§aDone.");
     }
 
-    private boolean fights(String name) {
-        BooleanSetting on = bosses.get(name);
-        return on != null && on.isEnabled() && !skipped.contains(name);
+    private boolean fights(FactionQuest q) {
+        return isOn(q) && !skipped.contains(q.name()) && tally.needsKill(q);
+    }
+
+    private boolean isOn(FactionQuest q) {
+        BooleanSetting on = bosses.get(q.name());
+        return on != null && on.isEnabled();
+    }
+
+    /** Quests there may be a reward for at the Town Board. Handing in items there is the claim, so those have none. */
+    private long claimsDue() {
+        return quests.stream().filter(q -> q.done() ? q.kind() != FactionQuest.Kind.FETCH_OR_FISH && !seenTo.contains(q.name())
+                : tally.toClaim(q) && !skipped.contains(q.name())).count();
     }
 
     private void go(LocalPlayer p, BlockPos to, Runnable there, java.util.function.Consumer<String> fail) {
@@ -313,9 +334,18 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     private void finish(String msg) {
         StringBuilder out = new StringBuilder(msg).append(" §fMinibosses killed: ").append(kills).append(", quests claimed: ")
                 .append(claimed).append('.');
-        String left = left(quests);
+        String left = left(quests.stream().filter(q -> !tally.finished(q)).toList());
         if (!left.isEmpty()) {
             out.append(" §7Left to you: ").append(left).append('.');
+        }
+        List<String> off = quests.stream().filter(q -> !tally.finished(q) && q.kind() == FactionQuest.Kind.MINIBOSS && !isOn(q))
+                .map(FactionQuest::name).toList();
+        if (!off.isEmpty()) {
+            out.append(" §eSwitched off in the settings: Fight ").append(String.join(", Fight ", off)).append('.');
+        }
+        List<String> unclaimed = quests.stream().filter(tally::toClaim).map(FactionQuest::name).toList();
+        if (!unclaimed.isEmpty()) {
+            out.append(" §eKilled, but not claimed: ").append(String.join(", ", unclaimed)).append(". Have a look at the Town Board.");
         }
         stop(out.toString());
     }
@@ -358,6 +388,9 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
             startFight(found);
             return;
         }
+        if (outOfReachSince >= 0) {
+            outOfReachSince++; // only time with the boss in sight counts
+        }
         if (p.position().distanceTo(Vec3.atCenterOf(boss.stand())) > BOSS_RANGE) {
             set(State.CHOOSE); // moved off: a death, a push
             return;
@@ -372,6 +405,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     private void startFight(Entity e) {
         halt();
         target = e;
+        retryAt = 0;
         set(State.FIGHT, "Fighting " + boss.name() + ".");
         DebugLog.log("faction-dailies", "fighting " + boss.name() + ": " + e.getType().toShortString() + " at "
                 + e.blockPosition().toShortString());
@@ -379,15 +413,10 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
 
     private void fight(LocalPlayer p) {
         if (target.isRemoved() || target instanceof LivingEntity l && l.isDeadOrDying()) {
-            boolean died = !target.isRemoved() || p.position().distanceTo(target.position()) <= GONE_NEAR;
+            // Gone is not dead: the Magma Boss goes under and comes back up. The chat says when one is down.
+            sawDying = !target.isRemoved() || target instanceof LivingEntity b && b.isDeadOrDying();
             dropTarget();
-            if (died) {
-                kills++;
-                backAt.put(boss.name(), Clock.now() + BossPlan.RESPAWN_MS);
-                set(State.SETTLE, boss.name() + " is down.");
-            } else {
-                set(State.CHOOSE);
-            }
+            set(sawDying ? State.SETTLE : State.WAIT);
             return;
         }
         if (target.position().distanceTo(Vec3.atCenterOf(boss.stand())) > BOSS_RANGE) {
@@ -400,16 +429,36 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
         }
         Render3D.entityBox(target, 0xFFFF5555, true);
         if (engage == null) {
+            if (ticks < retryAt) {
+                return;
+            }
             engage = new Engage(this, target, Engage.Kind.ATTACK, AIM_SPEED, CLICK_GAP);
         }
-        if (engage.tick(p) == Engage.Status.UNREACHABLE) {
-            dropTarget();
-            if (++unreachable >= MAX_UNREACHABLE) {
-                skip("it can't be reached to hit");
-            } else {
-                set(State.WAIT);
+        Engage.Status reached = engage.tick(p);
+        if (engage.clicked()) {
+            outOfReachSince = -1;
+        } else if (reached == Engage.Status.UNREACHABLE) {
+            engage.cancel();
+            engage = null;
+            retryAt = ticks + RETRY_TICKS;
+            if (outOfReachSince < 0) {
+                outOfReachSince = ticks;
+            } else if (ticks - outOfReachSince > OUT_OF_REACH_TICKS) {
+                skip("it stayed out of reach for " + OUT_OF_REACH_TICKS / 20 + " s");
             }
         }
+    }
+
+    private void countKill() {
+        kills++;
+        tally.killed(boss.name());
+        backAt.put(boss.name(), Clock.now() + BossPlan.RESPAWN_MS);
+        DebugLog.log("faction-dailies", boss.name() + " is down, kills " + kills);
+    }
+
+    /** Whether a chat line says that this boss was killed: "MAGMA BOSS DOWN!". */
+    static boolean saysDown(String text, String boss) {
+        return text.strip().equalsIgnoreCase(boss + " DOWN!");
     }
 
     private void dropTarget() {
@@ -452,7 +501,19 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
 
     @Override
     protected void onChat(String text, Component raw, boolean overlay) {
-        if (overlay || boss == null || !text.strip().startsWith("☠ You ")) {
+        if (overlay || boss == null) {
+            return;
+        }
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (saysDown(text, boss.name()) && p != null && Set.of(State.TRAVEL, State.WAIT, State.FIGHT, State.SETTLE).contains(state)
+                && p.position().distanceTo(Vec3.atCenterOf(boss.stand())) <= BOSS_RANGE) {
+            halt();
+            countKill();
+            say(boss.name() + " is down.");
+            set(State.CHOOSE);
+            return;
+        }
+        if (!text.strip().startsWith("☠ You ")) {
             return;
         }
         DebugLog.log("faction-dailies", "died at " + boss.name());
@@ -497,8 +558,11 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     }
 
     private void board(LocalPlayer p) {
-        long done = quests.stream().filter(q -> q.done() && !seenTo.contains(q.name())).count();
+        long done = claimsDue();
         if (icon >= icons.size() || claimedHere >= done && !ContainerUtil.isOpen()) {
+            if (claimedHere > 0 && claimedHere < done && stateTicks - lastClaimAt < SETTLE_TICKS) {
+                return; // the tab list is about to say which ones those were
+            }
             leaveBoard(claimedHere < done);
             return;
         }
@@ -607,6 +671,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
     private void countClaim() {
         claimed++;
         claimedHere++;
+        lastClaimAt = stateTicks;
         claimSlot = -1;
         DebugLog.log("faction-dailies", "claimed at icon " + icon);
     }
@@ -625,8 +690,10 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
         quests.stream().filter(FactionQuest::done).forEach(q -> seenTo.add(q.name()));
         nextIcon(0);
         if (missing) {
-            say("§eThe tab list shows more finished quests than the Town Board let me claim. They may be claimed already; "
-                    + "if not, claim them there yourself.");
+            say("§eThere are more finished quests than the Town Board let me claim. They may be claimed already.");
+            skipped.addAll(tally.boardVisited(quests));
+        } else {
+            tally.allClaimed(quests);
         }
         set(State.CHOOSE);
     }

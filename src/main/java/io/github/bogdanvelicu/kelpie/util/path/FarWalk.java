@@ -24,7 +24,8 @@ import java.util.function.Consumer;
  * goal promises to be shortest ({@link Goal#explore}); the next leg is searched as soon as the chunk behind that edge
  * arrives, usually long before the player gets there. Everything seen on the way is kept in a {@link TerrainMemory}, so
  * a dead end is walked into once: each leg ends somewhere new until the goal is reached or nothing new is left. Then, or
- * when leg after leg fails without getting nearer, it walks as near as it can and ends as failed.
+ * when leg after leg fails without getting nearer, it walks as near as it can, and ends as failed unless that
+ * brought it on.
  *
  * <p>The owner calls {@link #tick} every client tick; the walk ends with {@code onArrive} or {@code onFail}.
  */
@@ -391,18 +392,23 @@ public final class FarWalk {
             end(PathExecutor.DIG_USELESS);
             return;
         }
-        boolean tooMany = setbacks.tooMany(p.position().distanceTo(Vec3.atBottomCenterOf(to)));
+        double left = p.position().distanceTo(Vec3.atBottomCenterOf(to));
+        boolean tooMany = setbacks.tooMany(left);
         boolean gotOn = failedAt == null || failedAt.distanceTo(p.position()) >= RETRY_AFTER;
         failedAt = p.position();
         if (mode == Mode.GRAPH) {
             mode = Mode.EXPLORE;
         } else if (mode == Mode.NEAREST) {
-            done = true;
-            onFail.accept(noWay);
-            return;
+            if (!setbacks.nearerThanMarked(left)) {
+                done = true;
+                onFail.accept(noWay);
+                return;
+            }
+            mode = Mode.EXPLORE; // it did bring the walk on: from here there may be a way
         } else if (why.startsWith("no path") || !gotOn || tooMany) {
             noWay = why.startsWith("no path") ? "no way there on foot that I can find" : "stuck";
             mode = Mode.NEAREST;
+            setbacks.mark(left);
         }
         memory.refresh();
         next();
@@ -412,6 +418,7 @@ public final class FarWalk {
     static final class Setbacks {
         private double nearest = Double.MAX_VALUE;
         private int count;
+        private double marked;
 
         /** Another leg failed, with {@code left} blocks to go as the crow flies. */
         boolean tooMany(double left) {
@@ -420,6 +427,16 @@ public final class FarWalk {
                 count = 0;
             }
             return ++count > MAX_SETBACKS;
+        }
+
+        /** The walk now only goes as near as it can, from {@code left} blocks to go. */
+        void mark(double left) {
+            marked = left;
+        }
+
+        /** Whether that brought it {@link #RETRY_AFTER} blocks on. */
+        boolean nearerThanMarked(double left) {
+            return left <= marked - RETRY_AFTER;
         }
     }
 

@@ -50,7 +50,7 @@ class FactionDailiesTest {
                 quest("Control Rank D", false));
         BlockPos at = new BlockPos(-361, 80, -431);
         assertEquals("Ashfang", BossPlan.next(q, n -> true, Map.of(), at, 0).name());
-        assertNull(BossPlan.next(q, n -> !n.equals("Ashfang"), Map.of(), at, 0));
+        assertNull(BossPlan.next(q, n -> !n.name().equals("Ashfang"), Map.of(), at, 0));
     }
 
     @Test
@@ -72,6 +72,42 @@ class FactionDailiesTest {
         assertFalse(TownBoard.claimable("Ashfang", List.of("Kill the Ashfang miniboss 2 times!", "COMPLETE")));
         assertFalse(TownBoard.claimable("Wither Soul", List.of("Click to turn in 10 items!")));
         assertFalse(TownBoard.claimable("Close", List.of()));
+    }
+
+    @Test
+    void aKilledBossIsClaimedBeforeItIsKilledAgain() {
+        BossTally t = new BossTally();
+        FactionQuest twice = new FactionQuest("Ashfang", 2, false, FactionQuest.Kind.MINIBOSS);
+        List<FactionQuest> q = List.of(twice);
+        t.killed("Ashfang");
+        assertTrue(t.needsKill(twice), "it asks for two");
+        t.killed("Ashfang");
+        assertFalse(t.needsKill(twice));
+        assertTrue(t.toClaim(twice), "though the tab list shows it as open");
+        assertEquals(List.of(), t.boardVisited(q));
+        assertTrue(t.needsKill(twice), "nothing to claim: one more");
+        t.killed("Ashfang");
+        assertEquals(List.of("Ashfang"), t.boardVisited(q), "and no more after that");
+        assertFalse(t.needsKill(twice));
+        assertFalse(t.toClaim(quest("Wither Soul", false)), "only bosses are killed");
+    }
+
+    @Test
+    void aClaimedQuestIsOverThoughTheTabListIsBehind() {
+        BossTally t = new BossTally();
+        List<FactionQuest> q = List.of(quest("Bladesoul", false), quest("Ashfang", false));
+        t.killed("Bladesoul");
+        t.allClaimed(q);
+        assertTrue(t.finished(q.get(0)));
+        assertFalse(t.needsKill(q.get(0)));
+        assertTrue(t.needsKill(q.get(1)), "that one was not killed yet");
+    }
+
+    @Test
+    void theChatSaysWhichBossIsDown() {
+        assertTrue(FactionDailies.saysDown("                 MAGMA BOSS DOWN!", "Magma Boss"));
+        assertFalse(FactionDailies.saysDown("BLADESOUL DOWN!", "Magma Boss"));
+        assertFalse(FactionDailies.saysDown("Someone: magma boss down!", "Magma Boss"));
     }
 
     @Test

@@ -160,6 +160,12 @@ class ExploreTest {
         for (int left = 1000; left > 0; left -= 20) {
             assertTrue(!far.tooMany(left), "it is getting there");
         }
+
+        // As near as it can get: that leads on from 60 blocks away to 30, then nowhere.
+        far.mark(60);
+        assertTrue(far.nearerThanMarked(30), "there may be a way from here");
+        far.mark(30);
+        assertTrue(!far.nearerThanMarked(28), "that was all");
     }
 
     /** Chunks are copied while the search thread works on blocks taken before that. */
