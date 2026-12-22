@@ -77,6 +77,8 @@ public final class Engage {
     }
     /** Kept short of the full entity reach (blocks): the server checks reach from its own idea of where we are. */
     static final double REACH_MARGIN = 0.3;
+    /** A walk to a stand spot may end this far (blocks) from the middle of its block. */
+    static final double ARRIVE_TOLERANCE = 0.4;
     /** Stand spots looked for this far sideways of the target's box and this far up or down of its bottom. */
     static final int SPOT_SIDE = 5, SPOT_DOWN = 4, SPOT_UP = 3;
     /** Stand spots offered to the pathfinder at once (it walks to whichever is cheapest to reach). */
@@ -167,7 +169,9 @@ public final class Engage {
                 walker.cancel();
                 walker = null;
             } else if (walker.isDone()) {
-                if (!walker.hasArrived()) {
+                // Arrived where it should be hit from, and it still cannot be: walking there again would change nothing.
+                boolean outOfReach = point == null && target.blockPosition().closerThan(walkFor, 1.5);
+                if (!walker.hasArrived() || outOfReach) {
                     badSpots.add(p.blockPosition());
                     failures++;
                 }
@@ -175,7 +179,7 @@ public final class Engage {
                 moveOn = false;
             } else if (walkFor != null && !target.blockPosition().closerThan(walkFor, replanMove(p.distanceTo(target)))) {
                 // The target moved off: walk on toward where it is now, swapping the path in without stopping.
-                List<BlockPos> spots = standSpots(p.level(), target.getBoundingBox(), reach, badSpots, p.blockPosition());
+                List<BlockPos> spots = walkSpots(p.level(), target.getBoundingBox(), reach, badSpots, p.blockPosition());
                 if (spots.isEmpty()) {
                     walker.cancel();
                     walker = null;
@@ -192,7 +196,7 @@ public final class Engage {
             if (failures >= MAX_SPOTS) {
                 return unreachable(failures + " stand spots failed");
             }
-            List<BlockPos> spots = standSpots(p.level(), target.getBoundingBox(), reach, badSpots, p.blockPosition());
+            List<BlockPos> spots = walkSpots(p.level(), target.getBoundingBox(), reach, badSpots, p.blockPosition());
             if (spots.isEmpty()) {
                 DebugLog.log("engage", "no spot reaches " + EntityUtil.name(target) + " at "
                         + target.blockPosition().toShortString());
@@ -203,7 +207,7 @@ public final class Engage {
             walkFor = target.blockPosition();
             Goal goal = Goal.oneOf(spots);
             walker = (walkSettings == null ? PathExecutor.walkTo(owner, goal)
-                    : PathExecutor.walkTo(owner, goal, walkSettings)).arriveTolerance(0.4);
+                    : PathExecutor.walkTo(owner, goal, walkSettings)).arriveTolerance(ARRIVE_TOLERANCE);
             return Status.MOVING;
         }
         if (aim == null || !aim.isActive()) {
@@ -325,6 +329,16 @@ public final class Engage {
         }
         out.sort(java.util.Comparator.comparingDouble(c -> c.distSqr(from)));
         return out.size() > SPOTS ? new ArrayList<>(out.subList(0, SPOTS)) : out;
+    }
+
+    /**
+     * The {@link #standSpots} to walk to: those that still reach when the walk ends {@link #ARRIVE_TOLERANCE} short of
+     * the middle of the block, and only when there are none the ones at the very edge of the reach. Nearest first alone
+     * is always the edge, and from a little short of it the target is out of reach.
+     */
+    static List<BlockPos> walkSpots(BlockGetter level, AABB box, double reach, Set<BlockPos> exclude, BlockPos from) {
+        List<BlockPos> sure = standSpots(level, box, reach - ARRIVE_TOLERANCE, exclude, from);
+        return sure.isEmpty() ? standSpots(level, box, reach, exclude, from) : sure;
     }
 
     /** Feet block {@code c} has room for the player (feet and head passable) and a floor, and is not lava or harmful. */

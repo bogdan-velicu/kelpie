@@ -124,4 +124,39 @@ class EngageTest {
         w.extra.put(new BlockPos(1, 65, 0), Blocks.STONE.defaultBlockState());
         assertNull(Engage.visiblePoint(w, eye, MOB, 2.7));
     }
+
+    @Test
+    void aWalkThatStopsShortOfItsSpotStillReaches() {
+        Mc.boot();
+        Burrow w = new Burrow();
+        AABB mob = new AABB(5.05, 64, 0.05, 5.95, 64.9, 0.95); // in the open
+        boolean edge = false;
+        for (int a = 0; a < 360; a += 15) {
+            Vec3 away = new Vec3(Math.cos(Math.toRadians(a)), 0, Math.sin(Math.toRadians(a)));
+            BlockPos from = BlockPos.containing(new Vec3(5.5, 64, 0.5).add(away.scale(4.4)));
+            BlockPos nearest = Engage.standSpots(w, mob, 2.7, Set.of(), from).getFirst();
+            edge |= !hitsFromShortOf(w, nearest, mob);
+            for (BlockPos spot : Engage.walkSpots(w, mob, 2.7, Set.of(), from)) {
+                assertTrue(hitsFromShortOf(w, spot, mob), "out of reach a little short of " + spot);
+            }
+        }
+        assertTrue(edge, "the nearest spots are at the edge of the reach, which is why walks do not go there");
+    }
+
+    /** Whether {@code mob} is in reach from where a walk to {@code spot} may end, on the side away from the mob. */
+    private static boolean hitsFromShortOf(BlockGetter w, BlockPos spot, AABB mob) {
+        Vec3 at = Vec3.atBottomCenterOf(spot);
+        Vec3 out = at.subtract(mob.getCenter()).multiply(1, 0, 1).normalize().scale(Engage.ARRIVE_TOLERANCE);
+        return Engage.visiblePoint(w, at.add(out).add(0, 1.62, 0), mob, 2.7) != null;
+    }
+
+    @Test
+    void theEdgeOfTheReachIsBetterThanNoSpot() {
+        Mc.boot();
+        // Every spot well within the reach has failed before: the ones at its edge are left.
+        List<BlockPos> all = Engage.standSpots(new Burrow(), MOB, 2.7, Set.of(), new BlockPos(5, 64, 0));
+        Set<BlockPos> sure = Set.copyOf(Engage.standSpots(new Burrow(), MOB, 2.7 - Engage.ARRIVE_TOLERANCE, Set.of(), new BlockPos(5, 64, 0)));
+        assertTrue(sure.size() < all.size(), "no spot at the edge here");
+        assertFalse(Engage.walkSpots(new Burrow(), MOB, 2.7, sure, new BlockPos(5, 64, 0)).isEmpty());
+    }
 }
