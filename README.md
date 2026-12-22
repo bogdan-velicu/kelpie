@@ -62,6 +62,7 @@ To mine along a route, for example a round of gold or diamond spots:
 
 | Module | What it does | Checked |
 |---|---|---|
+| Dojo Macro | Plays the test you start in the Crimson Isle Dojo: Control, Discipline, Force, Mastery, Swiftness, Stamina or Tenacity. Shows the test and its points, and lets go when it ends. Each test can be switched off. It does not walk to the Dojo or start tests. | Simulation |
 | Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and goes where the next one comes back soonest. Where they spawn is learned as it goes, so it works in any Crystal Hollows lobby. | Simulation |
 
 ### Experimentation Table

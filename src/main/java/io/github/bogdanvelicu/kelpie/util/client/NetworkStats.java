@@ -56,4 +56,17 @@ public final class NetworkStats {
     public static double serverTps() {
         return tps;
     }
+
+    /** The ping the tab list shows for the player (ms), or 0; some servers send a placeholder of 1. */
+    public static int tabListPing() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var info = mc.player == null || mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
+        return info == null ? 0 : info.getLatency();
+    }
+
+    /** The ping measured when the server was last looked up in the server list (ms), or 0 when it was not. */
+    public static long serverListPing() {
+        var server = net.minecraft.client.Minecraft.getInstance().getCurrentServer();
+        return server == null ? 0 : Math.max(0, server.ping);
+    }
 }

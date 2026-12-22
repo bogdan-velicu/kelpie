@@ -5,6 +5,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- Dojo Macro: plays the test you start in the Crimson Isle Dojo, all seven of them, and stops when it ends.
+
 ### Fixed
 
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.

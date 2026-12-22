@@ -15,7 +15,8 @@
       "io.github.bogdanvelicu.kelpie.gametest.SolversGameTest",
       "io.github.bogdanvelicu.kelpie.gametest.RecorderGameTest",
       "io.github.bogdanvelicu.kelpie.gametest.MiningGameTest",
-      "io.github.bogdanvelicu.kelpie.gametest.MobFarmGameTest"${devbridgeTest}
+      "io.github.bogdanvelicu.kelpie.gametest.MobFarmGameTest",
+      "io.github.bogdanvelicu.kelpie.gametest.DojoGameTest"${devbridgeTest}
     ]
   },
   "mixins": [

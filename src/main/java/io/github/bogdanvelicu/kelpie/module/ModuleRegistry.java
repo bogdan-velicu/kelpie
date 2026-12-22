@@ -1,6 +1,7 @@
 package io.github.bogdanvelicu.kelpie.module;
 
 import io.github.bogdanvelicu.kelpie.modules.crimson.FactionQuests;
+import io.github.bogdanvelicu.kelpie.modules.crimson.dojo.DojoMacro;
 import io.github.bogdanvelicu.kelpie.modules.combat.MobFarm;
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
@@ -37,6 +38,7 @@ public final class ModuleRegistry {
         register(new ChestSolver());
         register(new CommissionsMacro());
         register(new DebugLogHud());
+        register(new DojoMacro());
         register(new DwarvenCommissionsMacro());
         register(new FreeCam());
         register(new Freelook());

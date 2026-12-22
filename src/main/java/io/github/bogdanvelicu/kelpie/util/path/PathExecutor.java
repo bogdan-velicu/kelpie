@@ -1910,7 +1910,7 @@ public final class PathExecutor {
     }
 
     /** The player's speed as the server set it, without the sprint bonus, Jump Boost level (0 = none) and step height. */
-    static MoveSim.Stats stats(LocalPlayer p) {
+    public static MoveSim.Stats stats(LocalPlayer p) {
         double speed = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
         if (p.isSprinting()) {
             speed /= 1.3; // the sprint modifier multiplies the total
