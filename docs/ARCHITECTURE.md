@@ -43,6 +43,8 @@ modules/                   the features, grouped by game area
   mining/                  Mining Macro, Chest Solver, Nucleus Route, and what the mining macros share: ores
                            (MiningBlocks), pickaxe ability, cold reset
     commissions/           Dwarven commission macro, Raffle, Emissaries
+  crimson/                 Crimson Isle: Faction Quests
+    dojo/                  Dojo Macro: one class for each test ("...Run"), their decisions in small classes without game state
   solvers/                 Experimentation Table solvers
   hud/                     debug panels
   qol/                     Free Cam, Free Look, NPC Finder

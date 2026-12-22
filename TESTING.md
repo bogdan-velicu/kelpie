@@ -63,6 +63,8 @@ its end; screenshots are saved in the run folder.
 | `clickgui` | the menu, themes, settings, key binds |
 | `solvers` | the Experimentation Table |
 | `mining` | Mining Macro, commissions, Raffle, Chest Solver, Nucleus Route |
+| `combat` | Mob Farm |
+| `dojo` | Dojo Macro: each of the seven tests staged on a platform, with a pretended sidebar |
 | `recorder` | [recordings](docs/RECORDING.md) of real play |
 | `mines` | routes and travel in the real Dwarven Mines; runs only when named, and needs the Bobby cache |
 | `devbridge` | the [dev bridge](docs/DEV_BRIDGE.md); exists only with `-Pdevbridge` |
