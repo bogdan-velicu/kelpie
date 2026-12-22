@@ -5,6 +5,13 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Changed
+
+- Fewer settings. Turn Time, Mana Reserve and the experiments' Click Delay have one value for every macro that uses them; the
+  highest of your old ones is kept. Block reach is read from the game, and a Blue Cheese drill on the hotbar is always used for
+  the pickaxe ability. Gone, with a fixed value: Give Up After, Pickobulus Min Ore, Titanium Radius, the commission macro's
+  Movement and Debug Board.
+
 ### Fixed
 
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.

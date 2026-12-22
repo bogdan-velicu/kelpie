@@ -33,6 +33,8 @@ public class DwarvenCommissionsMacro extends CommissionMacroBase {
     static final Pattern AREA_TITANIUM = Pattern.compile("^(.+) Titanium$");
     static final Pattern SPOT = Pattern.compile("^(?:(.+):)?\\s*(-?\\d+)[\\s,]+(-?\\d+)[\\s,]+(-?\\d+)$");
 
+    /** How far from a listed spot (blocks) titanium still counts for Richest Titanium Spot First. */
+    private static final int TITANIUM_RADIUS = 5;
     private static final String SPOT_FORMAT = "x y z, or Royal Mines: x y z for that zone's commissions only.";
 
     private final BooleanSetting customMithrilSpots = bool("Custom Mithril Spots",
@@ -48,13 +50,8 @@ public class DwarvenCommissionsMacro extends CommissionMacroBase {
             "Go to the listed spot with the most titanium around it instead of the nearest one.", true)
             .visibleWhen(customTitaniumSpots::isEnabled);
 
-    private final NumberSetting titaniumRadius = number("Titanium Radius",
-            "How many blocks away from a spot titanium still counts for Richest Titanium Spot First.", 5, 3, 15, 1)
-            .visibleWhen(() -> customTitaniumSpots.isEnabled() && richestSpotFirst.isEnabled());
 
-    private final NumberSetting blockReach = number("Block Reach", "How far away a block may be and still be mined.", 4.5, 2.0, 6.0, 0.1);
 
-    private final BooleanSetting movement = bool("Movement", "Walk to the next ore once nothing is left in reach.", true);
 
     private final BooleanSetting sneakWhileMining = bool("Sneak While Mining", "Stay crouched while mining.", false);
 
@@ -72,8 +69,6 @@ public class DwarvenCommissionsMacro extends CommissionMacroBase {
     private final BooleanSetting hitOnce = bool("Hit Each Mob Once",
             "Leave a mob after hitting it once and go for the next one. For weapons that kill in one hit.", false);
 
-    private final BooleanSetting blueCheeseSwap = bool("Swap to Blue Cheese Drill",
-            "Use the pickaxe ability with the Blue Cheese drill on your hotbar, then go back to your tool.", false);
 
     private final BooleanSetting showStatsHud = bool("Show Stats HUD", "Show the current commission, claims, blocks and time.", true);
 
@@ -117,23 +112,8 @@ public class DwarvenCommissionsMacro extends CommissionMacroBase {
     }
 
     @Override
-    protected boolean blueCheeseSwap() {
-        return blueCheeseSwap.isEnabled();
-    }
-
-    @Override
-    protected double reach() {
-        return blockReach.getDouble();
-    }
-
-    @Override
     protected boolean sneak() {
         return sneakWhileMining.isEnabled();
-    }
-
-    @Override
-    protected boolean movement() {
-        return movement.isEnabled();
     }
 
     @Override
@@ -256,7 +236,7 @@ public class DwarvenCommissionsMacro extends CommissionMacroBase {
             Spot best = pool.get(0);
             int most = -1;
             for (Spot s : pool) {
-                int n = titaniumAround(s.pos(), titaniumRadius.getInt());
+                int n = titaniumAround(s.pos(), TITANIUM_RADIUS);
                 if (n > most) {
                     most = n;
                     best = s;

@@ -277,25 +277,24 @@ public abstract class CommissionMacroBase extends Module {
     protected abstract String island();
 
     /** What to do for a commission, or null when the macro can't do it. */
+    /** Pickobulus is thrown only with this much ore within 6 blocks. */
+    public static final int PICKOBULUS_MIN_ORE = 30;
+
     protected abstract Task taskFor(CommissionsMacro.Commission c);
 
     protected abstract String statsTitle();
 
-    protected abstract double reach();
+    /** How far away a block may be and still be mined. */
+    protected final double reach() {
+        return Raycast.blockReach();
+    }
 
     protected abstract boolean sneak();
-
-    protected abstract boolean movement();
 
     protected abstract int weaponSlot();
 
     /** Hit Each Mob Once: leave a mob after one hit. */
     protected boolean oneTap() {
-        return false;
-    }
-
-    /** Swap to Blue Cheese Drill: use the pickaxe ability from a Blue Cheese drill on the hotbar. */
-    protected boolean blueCheeseSwap() {
         return false;
     }
 
@@ -1292,7 +1291,7 @@ public abstract class CommissionMacroBase extends Module {
             return;
         }
         if (ability.mayBe("Pickobulus")) {
-            BlockPos spot = pickobulusSpot(miner.candidates(reach() + 2), miner.target(), sh.pickobulusMinOre(),
+            BlockPos spot = pickobulusSpot(miner.candidates(reach() + 2), miner.target(), PICKOBULUS_MIN_ORE,
                     c -> miner.aimPointFor(p, c) != null);
             if (spot == null) {
                 return;
@@ -1304,13 +1303,13 @@ public abstract class CommissionMacroBase extends Module {
                     RotationManager.PRIORITY_AIM, 16f);
             return;
         }
-        ability.use(toolSlot, blueCheeseSwap());
+        ability.use(toolSlot);
     }
 
     /** Throws Pickobulus once the crosshair is on the chosen cluster (gives up after a second). */
     private void tickPickobulus() {
         if (Raycast.isLookingAt(pickoAt)) {
-            ability.use(toolSlot, blueCheeseSwap());
+            ability.use(toolSlot);
         } else if (++pickoTicks < 20) {
             return;
         }
@@ -1368,7 +1367,7 @@ public abstract class CommissionMacroBase extends Module {
             }
             return;
         }
-        if (walker == null && !positioned && movement()) {
+        if (walker == null && !positioned) {
             positioned = true;
             if (walkToStand(p, 3)) {
                 return;
@@ -1400,12 +1399,6 @@ public abstract class CommissionMacroBase extends Module {
         if (routeWalker != null) {
             routeWalker.go(routeWalker.index() + 1);
             set(State.TRAVELLING);
-            return;
-        }
-        if (!movement()) {
-            if (idleTicks == 10) {
-                say("§eNo ore for " + task.commission() + " here.");
-            }
             return;
         }
         if (idleTicks == 10 && walkToStand(p, 0)) {

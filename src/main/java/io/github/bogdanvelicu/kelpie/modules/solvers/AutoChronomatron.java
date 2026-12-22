@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.modules.solvers;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
@@ -36,13 +37,10 @@ public class AutoChronomatron extends Module {
     /** Ticks to keep listening after the clock appears when fewer colours than the round were seen. */
     private static final int GRACE_TICKS = 10;
 
-    private final NumberSetting clickDelay = number("Click Delay",
-            "Ticks between clicks (20 ticks = 1s). The timer gives several seconds per round.", 4, 1, 20, 1);
+    private final NumberSetting clickDelay = shared(SharedSettings.CLICK_DELAY);
     private final BooleanSetting stopAtMax = bool("Stop At Max Clicks",
             "Once the extra Superpairs clicks are maxed (the stakes' \"Chain of N\", serum-aware), fail the next round "
                     + "on purpose so the game ends and the rewards can be claimed.", true);
-    private final BooleanSetting debugBoard = bool("Debug Board",
-            "Log each round's sequence to logs/latest.log ([Kelpie][board]).", false);
 
     private enum Phase { WAIT, MEMORISE, PLAY }
 
@@ -127,9 +125,7 @@ public class AutoChronomatron extends Module {
                 }
             }
             cooldown = clickDelay.getInt();
-            if (debugBoard.isEnabled()) {
-                Kelpie.LOGGER.info("[Kelpie][board] Chronomatron round {} sequence {}", round(), sequence);
-            }
+            Kelpie.LOGGER.info("[Kelpie][board] Chronomatron round {} sequence {}", round(), sequence);
         }
         litLastTick.clear();
         litLastTick.addAll(lit);

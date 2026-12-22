@@ -137,7 +137,6 @@ public class SolversGameTest implements FabricClientGameTest {
     private static void superpairs(ClientGameTestContext context, TestSingleplayerContext world) {
         Module m = module("Auto Superpairs");
         setNum(m, "Click Delay", 2);
-        set(m, "Debug Board", false);
         context.runOnClient(mc -> m.setEnabled(true));
         int[] tiles = {10, 11, 12, 13, 19, 20, 21, 22};
         Item[] faces = {Items.DIAMOND, Items.EMERALD, Items.GOLD_INGOT, Items.DIAMOND,

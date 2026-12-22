@@ -77,4 +77,43 @@ class ConfigLoadTest {
         assertTrue(probe.flag.get());
         assertEquals(7.0, probe.amount.getDouble(), 0.0);
     }
+
+    private static final class Sharer extends Module {
+        final NumberSetting delay;
+
+        Sharer(String name, NumberSetting delay) {
+            super(name, Category.MISC, "Test module.");
+            this.delay = shared(delay);
+        }
+    }
+
+    @Test
+    void sharedSettingsTakeTheHighestOldValue() throws IOException {
+        Properties props = roundTrip(
+                "config::version", "1",
+                "set::Auto Chronomatron::Click Delay", "4.0",
+                "set::Auto Ultrasequencer::Click Delay", "7.0",
+                "set::Auto Superpairs::Click Delay", "broken");
+        NumberSetting delay = new NumberSetting("Click Delay", "A delay.", 3, 1, 20, 1).sharedBy("All Experiments");
+        Sharer one = new Sharer("Auto Chronomatron", delay);
+        Sharer two = new Sharer("Auto Ultrasequencer", delay);
+
+        ConfigManager.apply(props, List.of(one, two));
+
+        assertEquals(7.0, one.delay.getDouble(), 0.0);
+        assertEquals(7.0, two.delay.getDouble(), 0.0);
+    }
+
+    @Test
+    void aNewConfigKeepsItsSharedValue() throws IOException {
+        Properties props = roundTrip(
+                "config::version", "2",
+                "set::All Experiments::Click Delay", "2.0",
+                "set::Auto Chronomatron::Click Delay", "9.0");
+        NumberSetting delay = new NumberSetting("Click Delay", "A delay.", 3, 1, 20, 1).sharedBy("All Experiments");
+
+        ConfigManager.apply(props, List.of(new Sharer("Auto Chronomatron", delay)));
+
+        assertEquals(2.0, delay.getDouble(), 0.0);
+    }
 }

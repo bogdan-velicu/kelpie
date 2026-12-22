@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.modules.solvers;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
@@ -27,13 +28,10 @@ public class AutoUltrasequencer extends Module {
     /** Phase indicator slot (bottom row, middle). */
     static final int INDICATOR_SLOT = 49;
 
-    private final NumberSetting clickDelay = number("Click Delay",
-            "Ticks between two clicks; 20 are a second.", 3, 1, 10, 1);
+    private final NumberSetting clickDelay = shared(SharedSettings.CLICK_DELAY);
     private final BooleanSetting stopAtMax = bool("Stop At Max Clicks",
             "Once the extra Superpairs clicks are maxed (the stakes' \"Series of N\", serum-aware), fail the next round "
                     + "on purpose so the game ends and the rewards can be claimed.", true);
-    private final BooleanSetting debugBoard = bool("Debug Board",
-            "Log the board the solver reads to logs/latest.log ([Kelpie][board]).", false);
 
     private enum Phase { WAIT, MEMORISE, PLAY }
 
@@ -103,9 +101,7 @@ public class AutoUltrasequencer extends Module {
                 failedOnPurpose = true;
             }
             cooldown = clickDelay.getInt();
-            if (debugBoard.isEnabled()) {
-                Kelpie.LOGGER.info("[Kelpie][board] Ultrasequencer round {} pattern {}", rounds, pattern);
-            }
+            Kelpie.LOGGER.info("[Kelpie][board] Ultrasequencer round {} pattern {}", rounds, pattern);
         }
         if (phase != Phase.PLAY || pattern.isEmpty()) {
             return;
