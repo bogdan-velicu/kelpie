@@ -90,15 +90,15 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
             "Go to your faction's Town Board and claim the quests that are done. It never hands in items.", true);
     private final NumberSetting weapon = number("Weapon Slot",
             "The hotbar slot (1 to 9) of what to fight with; 0 takes what you hold when you start.", 0, 0, 9, 1);
-    private final NumberSetting bossWait = number("Longest Boss Wait",
-            "Seconds to wait at a boss' spot for it to come back before leaving that quest.", 180, 30, 600, 10);
+    /** Seconds to wait at a boss' spot for it to come back (it takes about two minutes) before leaving that quest. */
+    private static final int BOSS_WAIT = 180;
     private final ModeSetting travelMode = mode("Travel Mode",
             "How it gets from place to place. The AOTV modes need an Aspect of the End or Void on your hotbar.",
             new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND, TravelMode.AERIAL}, 2);
     private final NumberSetting manaReserve = number("Mana Reserve", "Mana a teleport must leave behind; below it you walk.",
             0, 0, 2000, 10).visibleWhen(() -> TravelMode.teleports(travelMode.getSelected()));
-    private final NumberSetting giveUp = number("Give Up After",
-            "Stop trying to get somewhere after this many seconds without getting any nearer.", 20, 10, 60, 1);
+    /** Seconds without getting any nearer before giving up on getting somewhere. */
+    private static final int GIVE_UP = 20;
     private final BooleanSetting showStats = bool("Show Stats", "Show what it is doing in a box on screen.", true);
 
     private List<FactionQuest> quests = List.of();
@@ -361,7 +361,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
         if (walk != null) {
             walk.tick();
         }
-        return walk != null && walk.idleMs() > giveUp.getDouble() * 1000;
+        return walk != null && walk.idleMs() > GIVE_UP * 1000L;
     }
 
     // ------------------------------------------------------------------ minibosses
@@ -374,7 +374,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
         }
         Render3D.waypoint(boss.stand(), boss.name(), 0xFFFF7A00);
         if (walkStuck()) {
-            skip("no headway for " + giveUp.getInt() + " s on the way there");
+            skip("no headway for " + GIVE_UP + " s on the way there");
         }
     }
 
@@ -395,10 +395,10 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
             set(State.CHOOSE); // moved off: a death, a push
             return;
         }
-        int left = bossWait.getInt() - stateTicks / 20;
+        int left = BOSS_WAIT - stateTicks / 20;
         status("Waiting for " + boss.name() + ", " + Math.max(0, left) + " s more.");
         if (left <= 0) {
-            skip("it did not come in " + bossWait.getInt() + " s");
+            skip("it did not come in " + BOSS_WAIT + " s");
         }
     }
 
@@ -529,7 +529,7 @@ public class FactionDailies extends MacroModule<FactionDailies.State> {
 
     private void toBoard() {
         if (walkStuck()) {
-            finish("§cCan't get to the Town Board: no headway for " + giveUp.getInt() + " s.");
+            finish("§cCan't get to the Town Board: no headway for " + GIVE_UP + " s.");
         }
     }
 
