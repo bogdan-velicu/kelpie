@@ -11,6 +11,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
   faction's Town Board. It walks there, waits for the boss and kills it. Ashfang and the Magma Boss are off by default. It
   never warps and never hands in items; the quests it can't do are listed at the end.
 
+### Fixed
+
+- Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
+
 ## [0.1.0] - 2026-12-22
 
 First public release, alpha, for Minecraft 26.2 and 26.4. The [README](README.md#whats-in-it) says which parts have been
