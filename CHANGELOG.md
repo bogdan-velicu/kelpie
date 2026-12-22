@@ -24,6 +24,9 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 - Recordings and bug reports keep the tab list's widgets, such as quests and commissions, with every player name left out.
 - The pathfinder uses the Autostep Talisman: whole blocks are walked up without a jump.
 - Bumping into a slab or another low step no longer makes the player jump.
+- Mob Farm: kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and learns
+  where they spawn and how long they take to come back. Nothing about where they are is fixed, so it works in any lobby.
+- The pathfinder walks around tripwires, which set off the traps in the Lost Precursor City.
 
 ## [0.1.0] - Unreleased
 

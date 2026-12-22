@@ -1,6 +1,7 @@
 package io.github.bogdanvelicu.kelpie.module;
 
 import io.github.bogdanvelicu.kelpie.modules.crimson.FactionQuests;
+import io.github.bogdanvelicu.kelpie.modules.combat.MobFarm;
 import io.github.bogdanvelicu.kelpie.modules.hud.DebugLogHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.PathfinderDebugHud;
 import io.github.bogdanvelicu.kelpie.modules.hud.ProfitTracker;
@@ -41,6 +42,7 @@ public final class ModuleRegistry {
         register(new Freelook());
         register(new MiningMacro());
         register(new FactionQuests());
+        register(new MobFarm());
         register(new NpcFinder());
         register(new NucleusRoute());
         register(new PassRenewal());
