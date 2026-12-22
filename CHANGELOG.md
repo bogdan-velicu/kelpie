@@ -5,6 +5,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Fixed
+
+- Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
+
 ## [0.1.0] - 2026-12-22
 
 First public release, alpha, for Minecraft 26.2 and 26.4. The [README](README.md#whats-in-it) says which parts have been
