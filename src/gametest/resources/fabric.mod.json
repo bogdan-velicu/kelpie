@@ -15,6 +15,7 @@
       "io.github.bogdanvelicu.kelpie.gametest.SolversGameTest",
       "io.github.bogdanvelicu.kelpie.gametest.RecorderGameTest",
       "io.github.bogdanvelicu.kelpie.gametest.MiningGameTest",
+      "io.github.bogdanvelicu.kelpie.gametest.FactionDailiesGameTest",
       "io.github.bogdanvelicu.kelpie.gametest.MobFarmGameTest"${devbridgeTest}
     ]
   },

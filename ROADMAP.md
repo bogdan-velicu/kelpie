@@ -25,6 +25,8 @@ In 0.1.0; what each does and how far it has been checked is in the [README](READ
 5. **Glacite commissions**: the collector commissions of the Glacite Tunnels, on saved routes of your own. Built, waiting to be
    played.
 6. **Mining for profit**: coins per hour, what to do when the inventory is full, and routes you can share.
+7. **Crimson Isle dailies**: the quests Faction Dailies still leaves to you: fetching items, the Dojo, rescues, and trophy fish
+   last.
 
 ## Later
 
