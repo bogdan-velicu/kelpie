@@ -1,16 +1,13 @@
 package io.github.bogdanvelicu.kelpie.util.path;
 
-import io.github.bogdanvelicu.kelpie.Kelpie;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
 /**
  * Points spread evenly over the ground that can be walked to around a place, and walked back from, with the walking
- * cost between them: what a macro needs to go round an area it knows nothing about.
+ * cost between them: what a macro needs to go round an area it knows nothing about. From {@link WalkArea#roamPoints}.
  *
  * @param points the points; the first is the place itself
  * @param cost   blocks walked from the first index to the second; infinite when there is no way
@@ -22,25 +19,7 @@ public record RoamPoints(List<BlockPos> points, double[][] cost) {
     private static final double NEIGHBOUR = 30;
     private static final int MAX_POINTS = 300;
 
-    /** Finds them in the background, up to {@code radius} blocks away. Client thread; empty points without a world. */
-    public static CompletableFuture<RoamPoints> around(BlockPos home, double radius) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return CompletableFuture.completedFuture(new RoamPoints(List.of(), new double[0][0]));
-        }
-        int r = (int) Math.ceil(radius) + 2;
-        BlockSnapshot snap = BlockSnapshot.capture(mc.level, home.getX() - r, home.getY() - r, home.getZ() - r,
-                home.getX() + r, home.getY() + r, home.getZ() + r);
-        PathSettings s = new PathSettings().allowWater(false);
-        if (mc.player != null) {
-            s.stepHeight(mc.player.maxUpStep());
-        }
-        // Not on the pathfinder's thread: the walks would wait for it.
-        return CompletableFuture.supplyAsync(() -> find(snap, home, radius, s)).exceptionally(t -> {
-            Kelpie.LOGGER.error("Finding points to roam failed", t);
-            return new RoamPoints(List.of(), new double[0][0]);
-        });
-    }
+    static final RoamPoints NONE = new RoamPoints(List.of(), new double[0][0]);
 
     static RoamPoints find(BlockSnapshot snap, BlockPos home, double radius, PathSettings settings) {
         Pathfinder.Grid grid = new Pathfinder.Grid(snap, settings);
