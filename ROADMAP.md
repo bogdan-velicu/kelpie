@@ -31,7 +31,7 @@ In 0.1.0; what each does and how far it has been checked is in the [README](READ
 - **Farming**: Pest Macro, crop farming, pelt hunting
 - **Slayer and combat**: the other slayer bosses, general mob farming
 - **Mining**: the Forge, Glacite Mineshafts
-- **Fishing**
+- **Fishing**: the Fishing Macro is built, waiting to be played; later bait, hotspots and totems
 - **Foraging**
 - **Dungeons**
 - **The Rift**

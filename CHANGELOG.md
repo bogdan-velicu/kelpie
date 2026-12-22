@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- Fishing Macro: fishes in water or lava from where you stand, kills the sea creatures you fish up, and can stop after a
+  number of one trophy fish.
+
 ### Fixed
 
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
