@@ -124,8 +124,8 @@ public class FishingMacro extends MacroModule<FishingMacro.State> {
     private final NumberSetting fightAt = number("Fight At",
             "Fight once this many sea creatures are there. They despawn after about 5 minutes, so it does not wait longer "
                     + "than 4.", 1, 1, 20, 1).visibleWhen(() -> creatureMode.is(KILL));
-    private final NumberSetting biteLimit = number("Bite Limit",
-            "Reel in and cast again after this many seconds without a bite.", 30, 10, 120, 5);
+    /** Seconds without a bite before reeling in and casting again. */
+    private static final int BITE_LIMIT = 30;
     private final StringSetting stopFish = text("Stop After Fish",
             "Stop once you caught this trophy fish, for example \"Skeleton Fish\". Empty: never.", "", 40);
     private final NumberSetting stopCount = number("Stop After Count", "How many of that trophy fish to catch in this run.",
@@ -527,11 +527,11 @@ public class FishingMacro extends MacroModule<FishingMacro.State> {
             castFailed(b.hooked() != null ? "the bobber hooked " + b.hooked() : "the bobber landed on a block");
         } else if (!watch.settled() && stateTicks > SETTLE_TICKS) {
             castFailed("the bobber did not come to rest in water or lava");
-        } else if (stateTicks > biteLimit.getInt() * 20 + hold) {
+        } else if (stateTicks > BITE_LIMIT * 20 + hold) {
             if (!watch.sawTimer()) {
                 logSymbolTags(b);
             }
-            castFailed("no bite within " + (biteLimit.getInt() + hold / 20) + " s"
+            castFailed("no bite within " + (BITE_LIMIT + hold / 20) + " s"
                     + (inLava && !timerEverSeen ? " and no countdown over the bobber, which bites in lava are read from" : ""));
         }
     }
