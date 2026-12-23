@@ -11,9 +11,9 @@ public final class RotationRequest {
         /** Constant angular speed: {@code min(remaining, speed)} degrees per tick. */
         LINEAR,
         /**
-         * Speeds up by at most {@link RotationRequest#acceleration} per tick, never above {@code speed}, and slows
-         * down along a braking curve that lands on the target, so turns start and end softly. The turn speed
-         * carries over between requests; it always heads straight for the target.
+         * Turns like a hand on a mouse ({@link Turn}): speed and direction change by at most
+         * {@link RotationRequest#acceleration} per tick, never above {@code speed}, and the turn slows down along a
+         * braking curve that ends on the target. It goes on from however the camera was turning before.
          */
         SMOOTH,
         /**

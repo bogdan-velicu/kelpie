@@ -19,8 +19,7 @@ import java.util.zip.GZIPOutputStream;
  * <p>Nodes are standing spots (feet blocks) a few blocks apart. Edges are either a short <b>walk</b> between nearby
  * nodes, or a <b>teleport</b>: a chain of Instant Transmission clicks at a fixed yaw and pitch, checked with
  * {@link Transmission} (including small aim and position errors) to land at {@code land}, from where a short walk
- * reaches the target node. Costs are in the pathfinder's units (about one block walked); a teleport's mana is its
- * hop count times the item's cost, added at search time.
+ * reaches the target node. Costs are in blocks walked; what a teleport really takes is worked out at search time.
  */
 public final class NavGraph {
     public static final byte WALK = 0;
@@ -28,6 +27,12 @@ public final class NavGraph {
     static final int MAGIC = 0x4E415632; // "NAV2"
     /** Yaws are stored as multiples of this (the builder's directions are). */
     static final float YAW_UNIT = 15f;
+    /**
+     * What the builder counts for each hop and for landing (vanilla-speed blocks); the fall and the walk from the landing
+     * to the node come on top. {@link NavPlanner} puts this player's own times in their place.
+     */
+    static final double HOP_COST = 0.9;
+    static final double LAND_COST = 0.5;
 
     final String name;
     /** Instant Transmission range the teleport edges were checked with. */

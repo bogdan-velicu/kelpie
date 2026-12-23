@@ -482,7 +482,8 @@ public final class Widgets {
     /**
      * Draws every setting of {@code m} plus its keybind row in the column {@code (x, y, w)} and
      * returns the height used. Interaction: boolean click toggles; slider click/drag sets; mode
-     * click opens its options in a dropdown; text is typed into its field; string list click expands (× removes, field adds);
+     * click opens its options in a dropdown; text is typed into its field; string list click expands (box switches an
+     * entry off and on, × removes it, field and + add);
      * keybind click listens for a key (Esc/Backspace unbinds), right-click unbinds.
      */
     public static int settings(Ui ui, StyleState st, Module m, int x, int y, int w) {
@@ -553,7 +554,8 @@ public final class Widgets {
             } else if (s instanceof StringListSetting sl) {
                 String key = listKey(m, s);
                 boolean open = st.expanded.contains(key);
-                String count = sl.get().size() + (open ? " ▾" : " ▸");
+                int on = sl.active().size();
+                String count = (on < sl.get().size() ? on + "/" : "") + sl.get().size() + (open ? " ▾" : " ▸");
                 ui.textV(ui.fit(s.getName(), w - 2 * pad - ui.textW(count) - 4), x + pad, cy, rowH, label);
                 ui.textRight(count, x + w - pad, cy, rowH, muted);
                 ui.hit(x, cy, w, rowH, tag, (btn, mx, my) -> {
@@ -566,18 +568,27 @@ public final class Widgets {
                     int ih = rowH - 2;
                     for (int i = 0; i < items.size(); i++) {
                         final int idx = i;
-                        ui.rect(x + pad, ey + 2, 1, ih - 4, accent);
-                        ui.textV(ui.fit(items.get(i), w - 3 * pad - 12), x + pad + 4, ey, ih, label);
+                        String item = items.get(i);
+                        int tx = x + pad + 4;
+                        if (sl.isCheckable()) {
+                            boolean ticked = sl.isActive(item);
+                            checkBox(ui, x + pad, ey, ih, ticked, List.of(key, item));
+                            tx = x + pad + CHECK + 4;
+                            ui.hit(x, ey, w, ih, "listtoggle:" + id + "/" + s.getName() + "/" + i, (btn, mx, my) -> {
+                                sl.setActive(item, !sl.isActive(item));
+                                return true;
+                            });
+                            ui.textV(ui.fit(item, x + w - pad - 12 - tx), tx, ey, ih, ticked ? label : muted);
+                        } else {
+                            ui.rect(x + pad, ey + 2, 1, ih - 4, accent);
+                            ui.textV(ui.fit(item, w - 3 * pad - 12), tx, ey, ih, label);
+                        }
                         int xx = x + w - pad - ui.textW("×");
                         boolean xh = ui.hovered(xx - 2, ey, ui.textW("×") + 4, ih);
                         ui.textV("×", xx, ey, ih, xh ? 0xFFEF4444 : muted);
                         ui.hit(xx - 2, ey, ui.textW("×") + 4, ih, "listremove:" + id + "/" + s.getName() + "/" + i,
                                 (btn, mx, my) -> {
-                                    List<String> copy = new ArrayList<>(sl.get());
-                                    if (idx < copy.size()) {
-                                        copy.remove(idx);
-                                        sl.set(copy);
-                                    }
+                                    sl.remove(idx);
                                     return true;
                                 });
                         ey += ih;
@@ -623,6 +634,26 @@ public final class Widgets {
         ui.host.hoverTooltip(ui, List.of("binddesc", tag), hover, "Click, then press a key or a combo (Ctrl / Shift / Alt + key). Esc / right-click clears.");
         cy += rowH;
         return cy - y;
+    }
+
+    /** Side of a list entry's check box, pixels. */
+    private static final int CHECK = 8;
+
+    /** A check box in the row {@code (x, y, h)}: filled with a tick when on, an outline when off. */
+    private static void checkBox(Ui ui, int x, int y, int h, boolean on, Object key) {
+        float p = ui.anim(List.of("check", key), on ? 1f : 0f, ui.t.hoverSpeed);
+        int by = y + (h - CHECK) / 2;
+        int r = Math.min(ui.t.cornerRadius, 2);
+        int accent = ui.col(ThemeColor.ACCENT);
+        ui.round(x, by, CHECK, CHECK, r, ColorUtil.lerp(ui.col(ThemeColor.PANEL), accent, p));
+        ui.roundOutline(x, by, CHECK, CHECK, r, ColorUtil.lerp(ui.col(ThemeColor.MUTED_TEXT), accent, p));
+        if (p > 0.5f) {
+            int tick = ui.onColor(accent);
+            ui.rect(x + 2, by + 4, 1, 1, tick);
+            ui.rect(x + 3, by + 5, 1, 1, tick);
+            ui.rect(x + 4, by + 4, 1, 1, tick);
+            ui.rect(x + 5, by + 3, 1, 1, tick);
+        }
     }
 
     static void setFromMouse(NumberSetting n, int sx, int sw, double mx) {

@@ -49,7 +49,7 @@ public final class NavGraphBuilder {
     public static NavGraph build(String name, BlockSnapshot snap, int minX, int minY, int minZ, int maxX, int maxY,
                                  int maxZ, PathSettings settings, double range, Consumer<String> log) {
         long t0 = System.nanoTime() / 1_000_000;
-        PathSettings walk = settings.copy();
+        PathSettings walk = settings.copy().wallPenalty(0); // edges are priced by length alone
         walk.flight(0, 0);
         Pathfinder.Grid g = new Pathfinder.Grid(snap, walk);
 
@@ -162,8 +162,8 @@ public final class NavGraphBuilder {
                         }
                         double walkOn = Float.intBitsToFloat((int) ln);
                         double fall = Math.max(0, l[1] - ly);
-                        double c = k * Pathfinder.FLIGHT_HOP + PathSettings.fallTicks(fall) * PathSettings.BLOCKS_PER_TICK
-                                + 0.5 + walkOn;
+                        double c = k * NavGraph.HOP_COST + PathSettings.fallTicks(fall) * PathSettings.BLOCKS_PER_TICK
+                                + NavGraph.LAND_COST + walkOn;
                         double score = Math.hypot(l[0] - a[0], l[2] - a[2]) / c;
                         if (score > bestScore) {
                             bestScore = score;

@@ -39,7 +39,10 @@ public class Kelpie implements ClientModInitializer {
         io.github.bogdanvelicu.kelpie.util.hypixel.MiningEvents.init();
         io.github.bogdanvelicu.kelpie.util.hypixel.TreasureChests.init();
         // Connection health (packet timestamps, server TPS) starts fresh on every join.
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> NetworkStats.reset());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            NetworkStats.reset();
+            io.github.bogdanvelicu.kelpie.util.client.PingMeter.reset();
+        });
 
         // Chat for enabled modules (Module#onChat), after the util trackers above so they see each line first.
         ChatListener.register(ModuleManager::dispatchChat);
@@ -68,6 +71,7 @@ public class Kelpie implements ClientModInitializer {
 
         // Drive per-tick dispatch + keybind polling from the Fabric client-tick event.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            NetworkStats.onClientTick();
             ServerTickUtil.tick(); // advance the shared timer clock before modules read it
             Scheduler.tick();
             ModuleManager.tickAll();
@@ -80,6 +84,9 @@ public class Kelpie implements ClientModInitializer {
             io.github.bogdanvelicu.kelpie.util.record.GainWatcher.tick();
             io.github.bogdanvelicu.kelpie.util.price.ItemPrices.tick();
         });
+
+        // Which weapon the player fights with (macros take it up).
+        io.github.bogdanvelicu.kelpie.modules.common.WeaponChoice.init();
 
         // Persist once more on a clean shutdown.
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ConfigManager.save());

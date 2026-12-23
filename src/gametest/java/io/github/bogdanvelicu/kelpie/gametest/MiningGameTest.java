@@ -304,7 +304,7 @@ public class MiningGameTest implements FabricClientGameTest {
         world.getServer().runOnServer(srv -> {
             var inv = SolversGameTest.player(srv).getInventory();
             inv.setItem(0, new ItemStack(Items.DIAMOND_PICKAXE));
-            inv.setItem(1, new ItemStack(Items.IRON_SWORD));
+            inv.setItem(1, SolversGameTest.lored(Items.IRON_SWORD, "Test Sword", "Damage: +50", "", "RARE SWORD"));
             inv.setItem(2, SolversGameTest.named(Items.FEATHER, "Royal Pigeon"));
         });
     }
@@ -530,8 +530,6 @@ public class MiningGameTest implements FabricClientGameTest {
         pad(context, world, bx, bz);
         s.runCommand("clear @p");
         var m = (io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro) SolversGameTest.module("Dwarven Commissions Macro");
-        SolversGameTest.setNum(m, "Weapon Slot", 2);
-
         // Wrong island: refuses.
         context.runOnClient(mc -> HypixelUtil.simulateLocation("Hub", "Village"));
         enable(context, m, true);
@@ -540,6 +538,7 @@ public class MiningGameTest implements FabricClientGameTest {
                 "dwarven outside the mines: " + m.lastMessage);
         context.runOnClient(mc -> HypixelUtil.simulateLocation("Dwarven Mines", "Royal Mines"));
         giveCommissionKit(world);
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1)); // held at the start: what it hunts with
 
         // Mithril Miner: mines the mithril around (not the titanium); the raffle is reported unhandled.
         BlockPos[] ores = {new BlockPos(bx + 2, FEET, bz + 1), new BlockPos(bx - 2, FEET + 1, bz + 1), new BlockPos(bx, FEET, bz + 3)};

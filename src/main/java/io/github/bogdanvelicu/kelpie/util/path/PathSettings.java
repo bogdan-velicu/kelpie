@@ -2,7 +2,11 @@ package io.github.bogdanvelicu.kelpie.util.path;
 
 /**
  * Movement rules, costs and limits for one search. Mutable fluent builder; {@link Pathfinder} copies it
- * before searching, so callers may reuse/modify an instance afterwards. All costs are in "blocks walked".
+ * before searching, so callers may reuse/modify an instance afterwards.
+ *
+ * <p>Every cost is time, counted in <b>blocks run</b>: what one block of straight running takes at {@link #runSpeed}, the
+ * player's own speed. A cost known in ticks (a jump's air time, a teleport) is turned into it with {@link #blocks}, so a
+ * fast player takes the way round where a slow one jumps or teleports.
  */
 public final class PathSettings {
     /** How high a player steps up without a jump (blocks), with nothing that raises it. */
@@ -28,6 +32,11 @@ public final class PathSettings {
     public double lavaPenalty = 200.0;
     /** Extra cost of a node touching a {@link BlockClass#DANGER} block (fire, magma, cactus, …). */
     public double dangerPenalty = 10.0;
+    /**
+     * Extra cost of each block walked right beside a wall or a drop, less up to three blocks away
+     * ({@link Pathfinder.Grid#closeness}): the route keeps to the middle of a corridor, as a player does. 0 = shortest.
+     */
+    public double wallPenalty = 1.0;
     public double jumpPenalty = 0.6;
     public double fallPenaltyPerBlock = 0.25;
     /** Give up after expanding this many nodes. */
@@ -44,23 +53,11 @@ public final class PathSettings {
     /** Weight on the heuristic (1 = optimal A*, higher = faster but less optimal). */
     public double heuristicWeight = 1.15;
     /**
-     * Let the walker take {@link TeleportPlanner} shortcuts (Etherwarp / Instant Transmission) with a teleport
-     * item on the hotbar, when mana allows.
+     * Let the walk teleport with a teleport item on the hotbar where that is faster than running ({@link TravelPlanner}):
+     * Instant Transmission flights, across gaps too, and Etherwarp shortcuts. Off = on foot only.
      */
     public boolean teleport = false;
-    /**
-     * With {@link #teleport} on: also travel through the air (planned Instant Transmission flights, and the glide that
-     * clicks along the route in flight). Off keeps the route on the ground and teleports only along it
-     * ({@link TeleportPlanner} shortcuts).
-     */
-    public boolean airTravel = true;
-    /**
-     * With {@link #teleport} on: travel by clicking straight toward the destination along a line through open air
-     * ({@link Approach}), walking only where no click gets on and for the last few blocks. Replaces the planned
-     * flights and the glide ({@link #airTravel} is ignored).
-     */
-    public boolean direct = false;
-    /** A teleport must save at least this much walking (blocks) beyond its own cost. */
+    /** An Etherwarp must save at least this much running (blocks) beyond its own cost. */
     public double teleportMinSaving = 6.0;
     /** Mana kept back: a teleport is skipped when it would leave less than this. */
     public int manaReserve = 0;
@@ -69,15 +66,21 @@ public final class PathSettings {
     /** {@link #maxJump} and {@link #maxFall} without Jump Boost, once {@link #applyJumpBoost} raised them; -1 before. */
     private int plainJump = -1;
     private int plainFall = -1;
-    /**
-     * Instant Transmission range (blocks) for {@link PathNode.Move#FLIGHT} moves; 0 = no flights. A flight chains up
-     * to {@link #flightMaxHops} hops in one direction from a standing node, then falls onto a floor.
-     */
+    /** Blocks a tick the player runs on open ground, sprinting; a walk sets it to the player's own when it searches. */
+    public double runSpeed = BLOCKS_PER_TICK;
+    /** How much longer than {@link TravelClock} says this player's runs take ({@link TravelPace}); 1 = as it says. */
+    public double runAllowance = 1;
+    /** Ticks from one Instant Transmission click to the next in a flight, straight on ({@link TravelPace}). */
+    public double hopTicks = TravelPace.HOP_TICKS;
+    /** Instant Transmission range (blocks) for {@link PathNode.Move#FLIGHT} moves; 0 = no flights. */
     public int flightRange = 0;
-    public int flightMaxHops = 4;
-    /** Mana per hop, and the cost (blocks of walking) of one mana point; raised when a plan overspends. */
-    public int flightMana = 0;
-    public double manaWeight = 0.02;
+    /** Mana per hop. */
+    public double flightMana = 0;
+    /** Mana the plan may spend at once, and what comes back per tick: a hop beyond both costs the wait for its mana. */
+    public double manaSpare = Double.MAX_VALUE;
+    public double manaPerTick = 0;
+    /** The most mana there can be to spend at once: a flight that needs more is never planned. */
+    public double manaMost = Double.MAX_VALUE;
     /** Highest fall (blocks) after a flight. */
     public int flightMaxFall = 40;
 
@@ -113,6 +116,11 @@ public final class PathSettings {
 
     public PathSettings dangerPenalty(double v) {
         dangerPenalty = v;
+        return this;
+    }
+
+    public PathSettings wallPenalty(double v) {
+        wallPenalty = Math.max(0, v);
         return this;
     }
 
@@ -190,16 +198,6 @@ public final class PathSettings {
         return this;
     }
 
-    public PathSettings airTravel(boolean v) {
-        airTravel = v;
-        return this;
-    }
-
-    public PathSettings direct(boolean v) {
-        direct = v;
-        return this;
-    }
-
     public PathSettings teleportMinSaving(double v) {
         teleportMinSaving = Math.max(0, v);
         return this;
@@ -211,14 +209,40 @@ public final class PathSettings {
     }
 
     /** Enable flights with an Instant Transmission of {@code range} blocks costing {@code mana} per hop. */
-    public PathSettings flight(int range, int mana) {
+    public PathSettings flight(int range, double mana) {
         flightRange = Math.max(0, range);
         flightMana = Math.max(0, mana);
         return this;
     }
 
-    /** Sprint speed in blocks per tick: converts air time into the "blocks walked" the costs use. */
+    /** The mana a flight may use: {@code spare} now, {@code perTick} coming back, never more than {@code most} at once. */
+    public PathSettings mana(double spare, double perTick, double most) {
+        manaSpare = Math.max(0, spare);
+        manaPerTick = Math.max(0, perTick);
+        manaMost = Math.max(0, most);
+        return this;
+    }
+
+    /** Blocks a tick at the vanilla sprint, the speed costs assume unless told the player's own. */
     public static final double BLOCKS_PER_TICK = 0.28;
+    /** Blocks a tick a sprinting player gets out of each point of the movement speed attribute (sprint not included). */
+    static final double RUN_PER_SPEED = 2.806;
+
+    /** Run at {@code v} blocks a tick on open ground. */
+    public PathSettings runSpeed(double v) {
+        runSpeed = Math.max(0.05, v);
+        return this;
+    }
+
+    /** The cost of {@code ticks} of time. */
+    double blocks(double ticks) {
+        return ticks * runSpeed;
+    }
+
+    /** How many vanilla-speed blocks a block at {@link #runSpeed} is: fixed times given in vanilla blocks grow with it. */
+    double scale() {
+        return runSpeed / BLOCKS_PER_TICK;
+    }
 
     /** Ticks in the air for a jump that lands {@code rise} blocks higher (negative = lower) with Jump Boost {@code amplifier}. */
     public static int jumpTicks(int amplifier, double rise) {
@@ -280,6 +304,7 @@ public final class PathSettings {
         c.waterPenalty = waterPenalty;
         c.lavaPenalty = lavaPenalty;
         c.dangerPenalty = dangerPenalty;
+        c.wallPenalty = wallPenalty;
         c.jumpPenalty = jumpPenalty;
         c.fallPenaltyPerBlock = fallPenaltyPerBlock;
         c.maxNodes = maxNodes;
@@ -290,17 +315,19 @@ public final class PathSettings {
         c.maxRange = maxRange;
         c.heuristicWeight = heuristicWeight;
         c.teleport = teleport;
-        c.airTravel = airTravel;
-        c.direct = direct;
         c.teleportMinSaving = teleportMinSaving;
         c.manaReserve = manaReserve;
         c.jumpAmplifier = jumpAmplifier;
         c.plainJump = plainJump;
         c.plainFall = plainFall;
         c.flightRange = flightRange;
-        c.flightMaxHops = flightMaxHops;
+        c.runSpeed = runSpeed;
+        c.runAllowance = runAllowance;
+        c.hopTicks = hopTicks;
         c.flightMana = flightMana;
-        c.manaWeight = manaWeight;
+        c.manaSpare = manaSpare;
+        c.manaPerTick = manaPerTick;
+        c.manaMost = manaMost;
         c.flightMaxFall = flightMaxFall;
         c.useNavGraph = useNavGraph;
         c.memory = memory;

@@ -1,12 +1,12 @@
 package io.github.bogdanvelicu.kelpie.modules.mining;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.modules.common.MiningCommon;
-import io.github.bogdanvelicu.kelpie.modules.common.TravelMode;
+import io.github.bogdanvelicu.kelpie.modules.common.Travel;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
-import io.github.bogdanvelicu.kelpie.setting.ModeSetting;
 import io.github.bogdanvelicu.kelpie.setting.NumberSetting;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
@@ -38,14 +38,10 @@ public class NucleusRoute extends Module {
     static final String PROTECTED = "A magical force surrounding this area prevents you from breaking blocks!";
 
     private final BooleanSetting dig = bool("Dig", "Dig through hard stone where that is shorter than the caves. Off: caves only.", true);
-    private final ModeSetting travelMode = mode("Travel Mode",
-            "Walk: on foot. AOTV: Direct: teleports straight toward the Nucleus where the way is open, and walks or digs "
-                    + "the rest. AOTV: Ground Route: walks, and teleports along the way where that is shorter. Teleporting "
-                    + "needs an Aspect of the End or Void on your hotbar.",
-            new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND}, 1);
-    private final NumberSetting manaReserve = number("Mana Reserve", "Mana a teleport must leave behind; below it you walk.",
-            0, 0, 2000, 10).visibleWhen(() -> TravelMode.teleports(travelMode.getSelected()));
-    private final NumberSetting timeout = number("Give Up After", "Stop after this many seconds without getting anywhere.", 15, 10, 60, 1);
+    private final BooleanSetting allowTeleporting = shared(SharedSettings.ALLOW_TELEPORTING);
+    private final NumberSetting manaReserve = shared(SharedSettings.MANA_RESERVE);
+    /** Gives up after this many seconds without getting anywhere. */
+    private static final int GIVE_UP = 15;
 
     private FarWalk walk;
     private DigRule rule;
@@ -90,14 +86,14 @@ public class NucleusRoute extends Module {
                 rule = new DigRule(DigRule.HARD_STONE, MiningCommon::toolSlot).except(MIN, MAX);
             }
         }
-        boolean teleport = TravelMode.teleports(travelMode.getSelected());
+        boolean teleport = allowTeleporting.isEnabled();
         if (teleport && TeleportItem.find() == null) {
             say("§eNo Aspect of the End or Void on your hotbar, so this walks.");
         }
         say("On the way to the Crystal Nucleus.");
         walk = FarWalk.start(this, PLATFORMS, rule, () -> end("§aHere is the Crystal Nucleus."),
                 why -> end("§cCan't get you to the Nucleus: " + why + "."))
-                .travel(TravelMode.settings(travelMode.getSelected(), manaReserve.getInt()));
+                .travel(Travel.settings(teleport, manaReserve.getInt()));
     }
 
     @Override
@@ -119,8 +115,8 @@ public class NucleusRoute extends Module {
         }
         Render3D.waypoint(PLATFORMS.hint(), "Crystal Nucleus", COLOR);
         walk.tick();
-        if (walk != null && walk.idleMs() > timeout.getDouble() * 1000) {
-            end("§cCan't get you to the Nucleus: no headway for " + timeout.getInt() + " s.");
+        if (walk != null && walk.idleMs() > GIVE_UP * 1000L) {
+            end("§cCan't get you to the Nucleus: no headway for " + GIVE_UP + " s.");
         }
     }
 

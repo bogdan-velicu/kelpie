@@ -168,6 +168,27 @@ public final class EntityUtil {
         return best;
     }
 
+    /** Whether {@code e} is an Enderman that is after somebody; whom, the client is not told. */
+    public static boolean angryEnderman(Entity e) {
+        //? if >=26.4 {
+        return e instanceof net.minecraft.world.entity.monster.Enderman m && m.isCreepy();
+        //?} else {
+        /*return e instanceof net.minecraft.world.entity.monster.EnderMan m && m.isCreepy();*/
+        //?}
+    }
+
+    /** The block an enderman carries (its id's path, "beacon"), or "" for none and for anything else. */
+    public static String carriedBlock(Entity e) {
+        //? if >=26.4 {
+        net.minecraft.world.level.block.state.BlockState s =
+                e instanceof net.minecraft.world.entity.monster.Enderman m ? m.getCarriedBlock() : null;
+        //?} else {
+        /*net.minecraft.world.level.block.state.BlockState s =
+                e instanceof net.minecraft.world.entity.monster.EnderMan m ? m.getCarriedBlock() : null;*/
+        //?}
+        return s == null ? "" : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+    }
+
     /** Distance in blocks from the local player to {@code e}, or {@link Double#MAX_VALUE}. */
     public static double distance(Entity e) {
         Minecraft mc = Minecraft.getInstance();

@@ -33,7 +33,7 @@ util/                      Minecraft adapter layer: everything a module needs fr
   input/                   key holds/clicks/hotbar/queued GUI clicks, use-item events, Actuation (tick hub),
                            ScreenPolicy (which open screens pause macros)
   rotation/                rotation manager, rotation requests, aim points, raycasts
-  path/                    A* pathfinder, path executor, walks beyond the loaded area (FarWalk), teleport travel, navigation graph (NavGraph),
+  path/                    A* pathfinder, path executor, walks beyond the loaded area (FarWalk), teleport travel (TravelPlanner, FlightPilot), navigation graph (NavGraph),
                            walking simulator (MoveSim), replay sections of bug reports (ReportSnapshot)
   price/                   item prices from the bazaar and the lowest BIN (ItemPrices), a run's worth (ProfitSession)
   world/                   cached block and entity scanners, block breaking progress
@@ -43,6 +43,9 @@ modules/                   the features, grouped by game area
   mining/                  Mining Macro, Chest Solver, Nucleus Route, and what the mining macros share: ores
                            (MiningBlocks), pickaxe ability, cold reset
     commissions/           Dwarven commission macro, Raffle, Emissaries
+  combat/                  Mob Farm: which mobs, and the round it walks (FarmRoute)
+  slayer/                  Voidgloom Macro: the Enderman farm, reading the fight, what to do next (Brain), the lasers
+  crimson/                 Faction Quests; dojo/Steps, the keys that take a player to a spot in a fight
   solvers/                 Experimentation Table solvers
   hud/                     debug panels
   qol/                     Free Cam, Free Look, NPC Finder
@@ -66,11 +69,13 @@ Shared, non-module building blocks used by modules in more than one area:
 | `BlockMiner` | break one block at a time with aim and timeout |
 | `ChestPicker` | pick the locks of Crystal Hollows treasure chests |
 | `Footing` | the block a player stands on |
-| `TravelMode` | the travel setting macros share: walk, or teleport |
+| `Travel` | the walk settings macros share: teleporting allowed or not, and the mana to keep |
 | `RouteFiles` | read and write saved routes |
 | `RouteWalker` | walk a saved waypoint route |
 | `MiningRoutes` | saved routes on disk, the route builder commands and route rendering |
-| `Engage` | walk to where an entity can really be hit or clicked, aim and click |
+| `Engage` | walk to where an entity can really be hit or clicked, aim and click; with a bow, shoot it from a distance |
+| `Attack` | only aim and click or shoot, from wherever the player stands |
+| `WeaponChoice` / `Weapon` | which weapon to fight with, and how it is used (melee, bow, mage) read from its lore |
 | `MiningHeat` | remember what was mined lately, to spread mining and draw the heatmap |
 
 A helper used by one area only stays in that area's package (for example `mining/MiningBlocks`).

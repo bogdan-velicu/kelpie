@@ -30,8 +30,7 @@ public final class NavPlanner {
     /** Walking reach from the start / to the goal when tying them to graph nodes. */
     static final double START_REACH = 10.0;
     static final double END_REACH = 18.0;
-    /** Blocks of graph route a cost unit can cover at best (a teleport moves ~8 blocks for ~1): keeps A* admissible. */
-    static final double TELEPORT_H = 0.1;
+    /** Cost per block still to go, for the A* estimate on foot; flights can make it less. */
     static final double WALK_H = 0.9;
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -105,17 +104,62 @@ public final class NavPlanner {
         return future;
     }
 
-    /** Plans on the calling thread over an existing snapshot. */
+    /**
+     * Plans on the calling thread over an existing snapshot: the way on foot, the way with the graph's teleports, and
+     * {@link TravelPlanner}'s own search between them; the fastest by {@link TravelClock} wins.
+     */
     static PathResult plan(NavGraph g, BlockSnapshot snap, BlockPos start, Goal goal, PathSettings s,
                            BooleanSupplier cancelled, long t0) {
         PathSettings walk = s.copy();
         walk.flight(0, 0);
         walk.allowPartial = false;
-        Pathfinder.Grid grid = new Pathfinder.Grid(snap, walk);
-        boolean teleports = s.flightRange > 0 && Math.abs(s.flightRange - g.range) < 0.5;
-        double manaCost = teleports ? s.manaWeight * s.flightMana : 0;
+        // The graph's edges are priced by length alone, so the ways onto and off it are too.
+        Pathfinder.Grid grid = new Pathfinder.Grid(snap, walk.copy().wallPenalty(0));
+        Ends ends = tie(g, grid, start, goal);
+        if (ends == null) {
+            return TravelPlanner.plan(snap, start, goal, s, cancelled, t0); // close by, or off the graph: plain search
+        }
+        PathResult best = route(g, snap, start, goal, s, walk, ends, false, 0, cancelled, t0);
+        Pathfinder.Grid full = new Pathfinder.Grid(snap, s);
+        if (s.flightRange > 0 && best.status() != PathResult.Status.CANCELLED) {
+            if (Math.abs(s.flightRange - g.range) < 0.5) {
+                best = withTeleports(g, full, start, goal, walk, ends, best, cancelled, t0);
+            }
+            if (best.status() != PathResult.Status.CANCELLED) {
+                return TravelPlanner.faster(full, start, goal, best, cancelled, t0);
+            }
+        }
+        return TravelPlanner.timed(full, best);
+    }
 
-        // Tie the start and the goal to nodes.
+    /** {@code run}, or the graph's way with teleports when that is clearly faster. */
+    private static PathResult withTeleports(NavGraph g, Pathfinder.Grid full, BlockPos start, Goal goal, PathSettings walk,
+                                            Ends ends, PathResult run, BooleanSupplier cancelled, long t0) {
+        PathResult best = run;
+        double price = 0;
+        for (int round = 0; round < 2; round++) {
+            PathResult r = route(g, full.snap, start, goal, full.s, walk, ends, true, price, cancelled, t0);
+            if (r.status() == PathResult.Status.CANCELLED) {
+                return r;
+            }
+            if (r.status() != PathResult.Status.FOUND) {
+                break;
+            }
+            best = TravelPlanner.clearlyFaster(full, r, best) ? r : best;
+            if (TravelClock.time(full, r.nodes()).manaWait() <= 0) {
+                break;
+            }
+            price = TravelPlanner.manaPrice(full.s);
+        }
+        return best;
+    }
+
+    /** The graph nodes the start and the goal can be tied to, with the walk to and from each. */
+    private record Ends(Int2DoubleOpenHashMap start, Int2DoubleOpenHashMap goal) {
+    }
+
+    /** Null when the goal is close by, or either end is off the graph. */
+    private static Ends tie(NavGraph g, Pathfinder.Grid grid, BlockPos start, Goal goal) {
         Int2DoubleOpenHashMap startCost = new Int2DoubleOpenHashMap();
         boolean[] goalNear = {false};
         Pathfinder.flood(grid, start.getX(), start.getY(), start.getZ(), START_REACH, (x, y, z, c) -> {
@@ -129,7 +173,7 @@ public final class NavPlanner {
             return true;
         });
         if (goalNear[0] || startCost.isEmpty()) {
-            return Pathfinder.search(snap, start, goal, s, cancelled, t0); // close by, or off the graph: plain search
+            return null;
         }
         BlockPos hint = goal.hint();
         IntArrayList cand = g.near(hint.getX(), hint.getY(), hint.getZ(), 14, 24);
@@ -149,10 +193,42 @@ public final class NavPlanner {
                 endCost.put(n, best[0]);
             }
         }
-        if (endCost.isEmpty()) {
-            return Pathfinder.search(snap, start, goal, s, cancelled, t0);
-        }
+        return endCost.isEmpty() ? null : new Ends(startCost, endCost);
+    }
 
+    /**
+     * What teleport edge {@code e} from node {@code i} costs this player: hops, take-off and landing at their times, the
+     * fall, and the walk on to the node.
+     */
+    static double teleportCost(NavGraph g, int i, int e, PathSettings s, double manaPrice) {
+        BlockPos land = BlockPos.of(g.land[e]);
+        double top = g.ny[i] - Math.sin(Math.toRadians(g.pitch[e])) * g.range * g.hops[e];
+        int fall = PathSettings.fallTicks(Math.max(0, top - land.getY()));
+        double walkOn = Math.max(0, g.cost[e] - g.hops[e] * NavGraph.HOP_COST - NavGraph.LAND_COST
+                - fall * PathSettings.BLOCKS_PER_TICK);
+        return walkOn + s.blocks(g.hops[e] * (s.hopTicks + TravelPlanner.HOP_MARGIN + manaPrice) + TravelClock.TAKE_OFF
+                + TravelPlanner.TAKE_OFF_MARGIN + TravelClock.LANDING + fall);
+    }
+
+    /**
+     * What walk edge {@code e} from node {@code i} costs this player. The graph is priced at vanilla speed; what an edge up
+     * or down costs beyond its length is jumps and falls, which take as long however fast one runs.
+     */
+    static double walkCost(NavGraph g, int i, int e, PathSettings s) {
+        int j = g.to[e];
+        if (g.ny[j] == g.ny[i]) {
+            return g.cost[e];
+        }
+        double flat = Math.hypot(g.nx[j] - g.nx[i], g.nz[j] - g.nz[i]);
+        return g.cost[e] + Math.max(0, g.cost[e] - flat) * Math.max(0, s.scale() - 1);
+    }
+
+    private static PathResult route(NavGraph g, BlockSnapshot snap, BlockPos start, Goal goal, PathSettings s,
+                                    PathSettings walk, Ends ends, boolean teleports, double manaPrice,
+                                    BooleanSupplier cancelled, long t0) {
+        BlockPos hint = goal.hint();
+        Int2DoubleOpenHashMap startCost = ends.start();
+        Int2DoubleOpenHashMap endCost = ends.goal();
         // A* over the graph; node index n stands for the goal.
         int n = g.nodeCount();
         double[] gs = new double[n + 1];
@@ -161,7 +237,7 @@ public final class NavPlanner {
         Arrays.fill(gs, Double.MAX_VALUE);
         Arrays.fill(parent, -2);
         Arrays.fill(via, -1); // start nodes are reached by walking from the start, not by an edge
-        double hf = teleports ? TELEPORT_H : WALK_H;
+        double hf = teleports ? Math.min(WALK_H, s.blocks(s.hopTicks + TravelPlanner.HOP_MARGIN + manaPrice) / (g.range + 0.7)) : WALK_H;
         PriorityQueue<double[]> open = new PriorityQueue<>((a, b) -> Double.compare(a[1], b[1]));
         for (var en : startCost.int2DoubleEntrySet()) {
             int i = en.getIntKey();
@@ -200,7 +276,7 @@ public final class NavPlanner {
                     continue;
                 }
                 int j = g.to[e];
-                double c = gs[i] + g.cost[e] + (tp ? manaCost * g.hops[e] : 0);
+                double c = gs[i] + (tp ? teleportCost(g, i, e, s, manaPrice) : walkCost(g, i, e, s));
                 if (c < gs[j]) {
                     gs[j] = c;
                     parent[j] = i;
@@ -210,7 +286,7 @@ public final class NavPlanner {
             }
         }
         if (!found) {
-            return Pathfinder.search(snap, start, goal, s, cancelled, t0);
+            return Pathfinder.search(snap, start, goal, walk, cancelled, t0);
         }
 
         // Node chain, start to goal: the edge used to reach each node.
@@ -239,7 +315,18 @@ public final class NavPlanner {
                     cur = pos(g, walkTo);
                 }
                 BlockPos land = BlockPos.of(g.land[e]);
-                path.add(new PathNode(land.getX(), land.getY(), land.getZ(), PathNode.Move.FLIGHT, g.yaw[e], g.pitch[e], g.hops[e]));
+                double feet = cur.getY() - 1 + BlockClass.top(snap.get(cur.getX(), cur.getY() - 1, cur.getZ()));
+                int[][] landings = Transmission.chain(new Pathfinder.Grid(snap, walk).free, cur.getX() + 0.5, feet, cur.getZ() + 0.5,
+                        g.yaw[e], g.pitch[e], g.range, g.hops[e]);
+                if (landings.length < g.hops[e]) {
+                    return partial(path, explored, t0, "a teleport of the graph is blocked at " + cur.toShortString());
+                }
+                List<PathNode.Hop> hops = new ArrayList<>();
+                for (int[] l : landings) {
+                    hops.add(new PathNode.Hop(l[0], l[1], l[2], g.yaw[e], g.pitch[e]));
+                }
+                path.add(new PathNode(land.getX(), land.getY(), land.getZ(), PathNode.Move.FLIGHT, g.yaw[e], g.pitch[e],
+                        g.hops[e], List.copyOf(hops)));
                 cur = land;
             }
             walkTo = node;
@@ -253,7 +340,7 @@ public final class NavPlanner {
         if (!walk(snap, walk, cur, goal, path, cancelled, t0)) {
             return partial(path, explored, t0, "walk from the graph to the goal failed");
         }
-        return new PathResult(PathResult.Status.FOUND, Pathfinder.straighten(grid, path), explored, ms(t0), "");
+        return new PathResult(PathResult.Status.FOUND, Pathfinder.straighten(new Pathfinder.Grid(snap, walk), path), explored, ms(t0), "");
     }
 
     /** How far (blocks) a place may be from the graph's nodes for {@link #route}. */

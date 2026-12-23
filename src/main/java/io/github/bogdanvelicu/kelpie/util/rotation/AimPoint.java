@@ -12,14 +12,19 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import java.util.Optional;
 
 /**
- * Where on a mob to aim: the point nearest the crosshair, like a player would, instead of its middle. While the
- * crosshair is already on the mob (a little inside its outline) the point is where it already is, so the camera only
- * moves when the mob slips out from under it, and then only as far as its nearest edge. Falls back to the visible
- * point nearest the crosshair when that one is behind a block or out of reach, then to the middle.
+ * Where on a mob to aim: at about the player's own eye level, like a player would, and there the point nearest the
+ * crosshair. While the crosshair is already on that part of the mob (a little inside its outline) the point is where it
+ * already is, so the camera only moves when the mob slips out from under it, and then only as far as its nearest edge.
+ * Falls back to the visible point nearest the crosshair, at eye level and then anywhere on the mob, when that one is
+ * behind a block or out of reach, then to the middle.
  */
 public final class AimPoint {
     /** How far inside the hit box the aim stays (blocks; at most 30% of a side), so a step of the mob is not a miss. */
     static final double INSET = 0.15;
+    /** How far up or down (degrees) the camera may point at a mob that stands at eye level. */
+    static final double LEVEL_PITCH = 8;
+    /** Height (blocks) of the part aimed at when the whole mob is below or above eye level. */
+    private static final double LEVEL_MIN = 0.5;
     private static final double[] FRACTIONS = {0.15, 0.3, 0.5, 0.7, 0.85};
 
     private AimPoint() {
@@ -30,12 +35,30 @@ public final class AimPoint {
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getViewVector(1f);
         AABB box = e.getBoundingBox();
-        Vec3 q = nearCrosshair(eye, look, box);
+        AABB level = eyeLevel(eye, box);
+        Vec3 q = nearCrosshair(eye, look, level);
         if (q.distanceTo(eye) <= reach && clear(p.level(), eye, q)) {
             return q;
         }
-        Vec3 v = visibleNear(p.level(), eye, look, box, reach);
+        Vec3 v = visibleNear(p.level(), eye, look, level, reach);
+        if (v == null) {
+            v = visibleNear(p.level(), eye, look, box, reach);
+        }
         return v != null ? v : box.getCenter();
+    }
+
+    /**
+     * The part of {@code box} at the height of {@code eye}: what the camera sees within {@value #LEVEL_PITCH} degrees of
+     * level, or the top (or bottom) of a mob that is all below (or above) that.
+     */
+    static AABB eyeLevel(Vec3 eye, AABB box) {
+        double dx = Math.max(Math.max(box.minX - eye.x, 0), eye.x - box.maxX);
+        double dz = Math.max(Math.max(box.minZ - eye.z, 0), eye.z - box.maxZ);
+        double half = Math.max(LEVEL_MIN / 2, Math.hypot(dx, dz) * Math.tan(Math.toRadians(LEVEL_PITCH)));
+        double tall = Math.min(LEVEL_MIN, box.getYsize());
+        double lo = Math.clamp(eye.y - half, box.minY, box.maxY - tall);
+        double hi = Math.clamp(eye.y + half, lo + tall, box.maxY);
+        return new AABB(box.minX, lo, box.minZ, box.maxX, hi, box.maxZ);
     }
 
     /**

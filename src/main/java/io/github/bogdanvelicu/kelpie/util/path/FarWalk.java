@@ -136,8 +136,7 @@ public final class FarWalk {
     }
 
     /**
-     * Lets the legs teleport as {@code travel} says ({@link PathSettings#teleport}, {@link PathSettings#direct},
-     * {@link PathSettings#airTravel}, {@link PathSettings#manaReserve}); walking only by default.
+     * Lets the legs teleport as {@code travel} says ({@link PathSettings#teleport}, {@link PathSettings#manaReserve}); walking only by default.
      */
     public FarWalk travel(PathSettings travel) {
         this.travel = travel;
@@ -149,7 +148,7 @@ public final class FarWalk {
     private PathSettings legSettings() {
         PathSettings s = settings(memory).dig(dig);
         if (travel != null) {
-            s.teleport(travel.teleport).direct(travel.direct).airTravel(travel.airTravel).manaReserve(travel.manaReserve);
+            s.teleport(travel.teleport).manaReserve(travel.manaReserve);
         }
         if (dig != null) {
             s.heuristicWeight = DIG_HEURISTIC;

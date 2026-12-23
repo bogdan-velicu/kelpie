@@ -1,7 +1,7 @@
 package io.github.bogdanvelicu.kelpie.util.hypixel;
 
 import io.github.bogdanvelicu.kelpie.testing.Mc;
-import io.github.bogdanvelicu.kelpie.util.path.Approach;
+import io.github.bogdanvelicu.kelpie.util.path.BlockSnapshot;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.BeforeAll;
@@ -28,7 +28,7 @@ class ZoneMapTest {
      * Two caves (x 0..9 and x 14..23, y 100..103, z 0..3) behind a 4-block stone wall (x 10..13), joined by a
      * long tunnel round the far end (z 20..21) so they are far apart on foot and close in a straight line.
      */
-    static final Approach.Blocks CAVES = (x, y, z) -> {
+    static final BlockSnapshot.Lookup CAVES = (x, y, z) -> {
         boolean inY = y >= 100 && y <= 103;
         boolean caveA = x >= 0 && x <= 9 && z >= 0 && z <= 3;
         boolean caveB = x >= 14 && x <= 23 && z >= 0 && z <= 3;

@@ -14,9 +14,17 @@ import java.util.List;
  * @param explored nodes expanded
  * @param millis   wall time of snapshot + search
  * @param reason   human-readable failure/limit reason, or {@code ""}
+ * @param ticks    how long the path should take ({@link TravelClock}), 0 = not worked out
+ * @param run      the part of it on foot, as it is without this player's own allowance
+ * @param hops     Instant Transmission hops in it
  */
-public record PathResult(Status status, List<PathNode> nodes, int explored, long millis, String reason) {
+public record PathResult(Status status, List<PathNode> nodes, int explored, long millis, String reason, double ticks,
+                         double run, int hops) {
     public enum Status { FOUND, PARTIAL, FAILED, CANCELLED }
+
+    public PathResult(Status status, List<PathNode> nodes, int explored, long millis, String reason) {
+        this(status, nodes, explored, millis, reason, 0, 0, 0);
+    }
 
     public boolean usable() {
         return (status == Status.FOUND || status == Status.PARTIAL) && nodes.size() >= 2;

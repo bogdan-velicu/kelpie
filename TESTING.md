@@ -62,6 +62,8 @@ its end; screenshots are saved in the run folder.
 | `framework` | input, aiming, walking, scanners, Free Cam, Free Look, NPC Finder |
 | `clickgui` | the menu, themes, settings, key binds |
 | `solvers` | the Experimentation Table |
+| `combat` | Mob Farm with a sword, a bow and a shortbow, which weapon it takes, and its round |
+| `slayer` | Voidgloom Macro: farming, a staged tier IV boss, the next quest and a failed one |
 | `mining` | Mining Macro, commissions, Raffle, Chest Solver, Nucleus Route |
 | `recorder` | [recordings](docs/RECORDING.md) of real play |
 | `mines` | routes and travel in the real Dwarven Mines; runs only when named, and needs the Bobby cache |

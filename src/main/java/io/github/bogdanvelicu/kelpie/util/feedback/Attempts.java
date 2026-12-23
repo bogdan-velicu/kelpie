@@ -112,7 +112,23 @@ public final class Attempts {
         }
     }
 
+    /** Told how each attempt ended; {@code failed} covers running out of time, an abandoned one is neither. */
+    @FunctionalInterface
+    public interface Ended {
+        void ended(String module, String kind, String cause, boolean ok, boolean failed);
+    }
+
+    private static final List<Ended> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void onEnded(Ended listener) {
+        LISTENERS.add(listener);
+    }
+
     static void ended(Attempt a, Attempt.Outcome outcome, String cause) {
+        for (Ended l : LISTENERS) {
+            l.ended(a.module, a.kind, cause, outcome == Attempt.Outcome.OK,
+                    outcome == Attempt.Outcome.FAILED || outcome == Attempt.Outcome.TIMEOUT);
+        }
         synchronized (OPEN) {
             OPEN.remove(a);
         }

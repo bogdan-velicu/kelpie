@@ -24,6 +24,10 @@ public final class ManaTracker {
      * ({@code "656/656\\uE003 §3400\\uE017"}); spent after the normal pool.
      */
     private static final Pattern OVERFLOW = Pattern.compile("([\\d,]+)[ʬ\\ue017]");
+    /** Health, shown before the mana; may be above the maximum (absorption). The icon is the font glyph U+E010 now. */
+    private static final Pattern HEALTH = Pattern.compile("([\\d,]+)/([\\d,]+)[❤\\ue010]");
+    /** Vitality, which healing abilities take: shown last, all the time ({@code "§4125/125\\uE028"}). */
+    private static final Pattern VITALITY = Pattern.compile("([\\d,]+)/([\\d,]+)\\ue028");
     private static final long STALE_MS = 3_000;
     private static volatile int overflow;
     /** Called with each reading (mana, max, overflow), on the thread that delivered the action bar. */
@@ -41,7 +45,12 @@ public final class ManaTracker {
 
     private static volatile int mana = -1;
     private static volatile int max = -1;
+    private static volatile int health = -1;
+    private static volatile int maxHealth = -1;
     private static volatile long seenAt;
+    private static volatile int vitality = -1;
+    private static volatile int maxVitality = -1;
+    private static volatile long vitalityAt;
     private static volatile long emptyAt;
     private static boolean installed;
 
@@ -74,6 +83,17 @@ public final class ManaTracker {
         String raw = actionbar;
         // Colour codes go first: "§3400" is overflow 400 in dark aqua, not 3400.
         actionbar = actionbar.replaceAll("§.", "");
+        Matcher h = HEALTH.matcher(actionbar);
+        if (h.find()) {
+            health = Integer.parseInt(h.group(1).replace(",", ""));
+            maxHealth = Integer.parseInt(h.group(2).replace(",", ""));
+        }
+        Matcher v = VITALITY.matcher(actionbar);
+        if (v.find()) {
+            vitality = Integer.parseInt(v.group(1).replace(",", ""));
+            maxVitality = Integer.parseInt(v.group(2).replace(",", ""));
+            vitalityAt = Clock.now();
+        }
         Matcher m = MANA.matcher(actionbar);
         if (m.find()) {
             noteLayout(raw);
@@ -137,6 +157,30 @@ public final class ManaTracker {
         return known() ? max : -1;
     }
 
+    /** SkyBlock health in the last action bar that showed it, however long ago; -1 before the first. */
+    public static int health() {
+        return health;
+    }
+
+    public static int maxHealth() {
+        return maxHealth;
+    }
+
+    /** Vitality in the last reading, or -1 if none is recent. */
+    public static int vitality() {
+        return vitality >= 0 && Clock.now() - vitalityAt < STALE_MS ? vitality : -1;
+    }
+
+    /** The most Vitality there can be now, or -1 if no reading is recent. Beams of a Voidgloom take some of it for a while. */
+    public static int maxVitality() {
+        return vitality() < 0 ? -1 : maxVitality;
+    }
+
+    /** When {@link #vitality} was read ({@link Clock#now}). */
+    public static long vitalityAt() {
+        return vitalityAt;
+    }
+
     /** Overflow mana in the last reading (0 when none or unknown). */
     public static int overflow() {
         return known() ? overflow : 0;
@@ -173,6 +217,11 @@ public final class ManaTracker {
     public static void reset() {
         mana = -1;
         max = -1;
+        health = -1;
+        maxHealth = -1;
+        vitality = -1;
+        maxVitality = -1;
+        vitalityAt = 0;
         overflow = 0;
         seenAt = 0;
         emptyAt = 0;

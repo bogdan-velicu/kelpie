@@ -19,6 +19,8 @@ class ManaTrackerTest {
         assertEquals(656, ManaTracker.mana());
         assertEquals(656, ManaTracker.max());
         assertEquals(400, ManaTracker.overflow());
+        assertEquals(3470, ManaTracker.health());
+        assertEquals(3095, ManaTracker.maxHealth());
     }
 
     @Test
@@ -35,5 +37,12 @@ class ManaTrackerTest {
         assertEquals(431, ManaTracker.spendable());
         org.junit.jupiter.api.Assertions.assertTrue(ManaTracker.canAfford(44, 0));
         org.junit.jupiter.api.Assertions.assertFalse(ManaTracker.canAfford(440, 0));
+    }
+
+    @Test
+    void readsVitality() {
+        ManaTracker.accept("\u00a7b450/540\ue003     \u00a7487/112\ue028");
+        assertEquals(87, ManaTracker.vitality());
+        assertEquals(112, ManaTracker.maxVitality());
     }
 }

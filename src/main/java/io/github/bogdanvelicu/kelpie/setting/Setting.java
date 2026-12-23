@@ -42,6 +42,23 @@ public abstract class Setting<T> {
         return visibility.getAsBoolean();
     }
 
+    private String sharedBy;
+
+    /**
+     * One value for several modules: the config keeps it once, under {@code group} in place of the module's name. Add the
+     * same object to each of them. Returns {@code this} for chaining.
+     */
+    @SuppressWarnings("unchecked")
+    public <S extends Setting<T>> S sharedBy(String group) {
+        this.sharedBy = group;
+        return (S) this;
+    }
+
+    /** What the config keeps this under: the group it is shared by, else {@code module}. */
+    public String owner(String module) {
+        return sharedBy == null ? module : sharedBy;
+    }
+
     public T get() {
         return value;
     }
@@ -67,6 +84,11 @@ public abstract class Setting<T> {
 
     /** Serialize the current value to a string for config persistence. */
     public abstract String serialize();
+
+    /** The value as bug reports show it. */
+    public String shown() {
+        return String.valueOf(get());
+    }
 
     /** Restore the value from a serialized string. Ignores malformed input. */
     public abstract void deserialize(String raw);

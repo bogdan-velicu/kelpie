@@ -36,4 +36,27 @@ class AimPointTest {
         assertEquals(1.8 - AimPoint.INSET, q.y, 1e-6, "top of the mob: " + q);
         assertEquals(0, q.x, 1e-6);
     }
+
+    @Test
+    void looksAMobInTheEyesFromWhereverTheCrosshairComes() {
+        AABB enderman = new AABB(-0.3, 0, 2.7, 0.3, 2.9, 3.3);
+        for (double down : new double[] {-1, -0.25, 0, 0.6}) {
+            Vec3 q = AimPoint.nearCrosshair(EYE, new Vec3(0.2, down, 1).normalize(), AimPoint.eyeLevel(EYE, enderman));
+            double pitch = Math.toDegrees(Math.atan2(EYE.y - q.y, Math.hypot(q.x, q.z)));
+            assertTrue(Math.abs(pitch) <= AimPoint.LEVEL_PITCH, "pitch " + pitch + " coming from " + down);
+        }
+    }
+
+    @Test
+    void aLowMobIsHitAtItsTopAndAHighOneAtItsBottom() {
+        AABB low = new AABB(-0.3, -1.5, 2.7, 0.3, 0, 3.3);
+        AABB part = AimPoint.eyeLevel(EYE, low);
+        assertEquals(0, part.maxY, 1e-6);
+        assertEquals(-0.5, part.minY, 1e-6);
+        AABB high = new AABB(-0.3, 4, 2.7, 0.3, 6, 3.3);
+        assertEquals(4, AimPoint.eyeLevel(EYE, high).minY, 1e-6);
+        assertEquals(4.5, AimPoint.eyeLevel(EYE, high).maxY, 1e-6);
+        AABB flat = new AABB(-0.3, 0, 2.7, 0.3, 0.3, 3.3); // lower than the part itself
+        assertEquals(0.3, AimPoint.eyeLevel(EYE, flat).getYsize(), 1e-6);
+    }
 }

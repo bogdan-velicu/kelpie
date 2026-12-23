@@ -39,4 +39,47 @@ class StringListSettingTest {
         assertEquals(List.of("a\\b"), load("a\\b"));
         assertEquals(List.of(), load(""));
     }
+
+    private static StringListSetting mobs(String raw) {
+        StringListSetting s = new StringListSetting("Mobs", "", List.of("Automaton")).checkable();
+        s.deserialize(raw);
+        return s;
+    }
+
+    @Test
+    void anUntickedEntryStaysInTheListAndOffAfterSaving() {
+        StringListSetting s = mobs("Automaton, Zealot Bruiser"); // as a text setting saved it
+        s.setActive("Automaton", false);
+        assertEquals(List.of("Automaton", "Zealot Bruiser"), s.get());
+        assertEquals(List.of("Zealot Bruiser"), s.active());
+        StringListSetting again = mobs(s.serialize());
+        assertEquals(s.get(), again.get());
+        assertEquals(s.active(), again.active());
+        again.setActive("automaton", true);
+        assertEquals("Automaton,Zealot Bruiser", again.serialize());
+    }
+
+    @Test
+    void oddNamesKeepTheirBoxToo() {
+        StringListSetting s = mobs("");
+        List<String> odd = List.of("!bang", "\\!both", "a,b", " spaces ");
+        s.set(odd);
+        odd.forEach(e -> s.setActive(e, false));
+        s.setActive("a,b", true);
+        StringListSetting again = mobs(s.serialize());
+        assertEquals(odd, again.get());
+        assertEquals(List.of("a,b"), again.active());
+        s.setActive("\\!both", true);
+        assertEquals(List.of("\\!both", "a,b"), mobs(s.serialize()).active());
+    }
+
+    @Test
+    void addedAgainAnEntryIsTicked() {
+        StringListSetting s = mobs("Automaton");
+        s.setActive("Automaton", false);
+        s.remove(0);
+        s.add("automaton, Zealot, zealot,");
+        assertEquals(List.of("automaton", "Zealot"), s.get());
+        assertEquals(s.get(), s.active());
+    }
 }

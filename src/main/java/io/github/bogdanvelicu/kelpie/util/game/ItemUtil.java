@@ -122,6 +122,17 @@ public final class ItemUtil {
         }
     }
 
+    /** Whether the stack has SkyBlock enchantments (kept next to its id, not as vanilla ones). */
+    public static boolean hasSkyblockEnchantments(ItemStack stack) {
+        CustomData data = stack == null || stack.isEmpty() ? null : stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) {
+            return false;
+        }
+        CompoundTag tag = data.copyTag();
+        return tag.getCompound("ExtraAttributes").flatMap(ea -> ea.getCompound("enchantments"))
+                .or(() -> tag.getCompound("enchantments")).map(e -> !e.isEmpty()).orElse(false);
+    }
+
     /** True when the stack carries a Skyblock {@code ExtraAttributes.id}. */
     public static boolean isSkyblockItem(ItemStack stack) {
         return !skyblockId(stack).isEmpty();

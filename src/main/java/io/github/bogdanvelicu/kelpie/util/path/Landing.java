@@ -22,6 +22,8 @@ final class Landing {
     /** How far from the middle of the path a landing may be, blocks. */
     private static final double OFF_PATH = 0.75;
     private static final int MAX_TICKS = 40;
+    /** How far down a slope (blocks along the path) a landing still counts as on the way. */
+    private static final double SLOPE = 16;
     /** Ticks after touching down in which the player must not slide off again. */
     private static final int SETTLE = 4;
     private static final int[] TAPS = {1, 2, 4};
@@ -196,6 +198,8 @@ final class Landing {
     private double play(Keys keys, int ticks, boolean sprint, Keys then) {
         MoveSim sim = start();
         boolean usual = ticks >= MAX_TICKS;
+        int slopeEnd = usual && !jump ? slopeEnd() : index;
+        double lowest = path.get(slopeEnd).y() - 0.6;
         double top = target.y() + 0.6;
         for (int t = 0; t < MAX_TICKS; t++) {
             boolean rests = t > ticks && sim.onGround && sim.vx == 0 && sim.vz == 0;
@@ -215,18 +219,18 @@ final class Landing {
                 double off = off(sim, usual); // on the block beside, higher up: the walk plans again from there
                 return (off > 1.2 ? FELL : 200) + off;
             }
-            if (sim.y < target.y() - 0.6) {
+            if (sim.y < lowest) {
                 return FELL + off(sim, usual);
             }
             if (sim.onGround && sim.y < top) {
-                double off = off(sim, usual);
+                double off = slopeEnd > index ? offSlope(sim, slopeEnd) : off(sim, usual);
                 if (off > OFF_PATH) {
                     return FELL + off;
                 }
                 for (int s = 0; s < SETTLE; s++) {
                     sim.tick(Keys.NONE.sim(false), body.yaw());
                 }
-                return sim.y < target.y() - 0.6 ? FELL + off : t + 10 * off;
+                return sim.y < lowest ? FELL + off : t + 10 * off;
             }
             if (rests && !usual) {
                 break;
@@ -239,16 +243,47 @@ final class Landing {
         return STAYED + 10 * Math.hypot(target.x() + 0.5 - sim.x, target.z() + 0.5 - sim.z);
     }
 
+    /** The last node of the slope the path goes on down from the landing, no further than a run carries; the landing if none. */
+    private int slopeEnd() {
+        int end = index;
+        double way = 0;
+        for (int i = index + 1; i < path.size() && WalkSteer.walkLike(path, i) && path.get(i).y() <= path.get(i - 1).y(); i++) {
+            way += Math.hypot(path.get(i).x() - path.get(i - 1).x(), path.get(i).z() - path.get(i - 1).z());
+            if (way > SLOPE) {
+                break;
+            }
+            end = i;
+        }
+        return path.get(end).y() < target.y() ? end : index;
+    }
+
+    /** How far from the slope between the landing and node {@code end}: coming down further along it is as good. */
+    private double offSlope(MoveSim sim, int end) {
+        double off = Math.hypot(target.x() + 0.5 - sim.x, target.z() + 0.5 - sim.z);
+        for (int i = index + 1; i <= end; i++) {
+            Vec3 a = path.get(i - 1).center();
+            Vec3 b = path.get(i).center();
+            if (sim.y < b.y - 0.6 || sim.y > a.y + 0.6) {
+                continue; // that stretch is on another level
+            }
+            off = Math.min(off, beside(sim, a, b));
+        }
+        return off;
+    }
+
+    /** Blocks between the player and the line from {@code a} to {@code b}. */
+    private static double beside(MoveSim sim, Vec3 a, Vec3 b) {
+        double dx = b.x - a.x;
+        double dz = b.z - a.z;
+        double u = Math.clamp(((sim.x - a.x) * dx + (sim.z - a.z) * dz) / Math.max(1.0E-6, dx * dx + dz * dz), 0, 1);
+        return Math.hypot(a.x + dx * u - sim.x, a.z + dz * u - sim.z);
+    }
+
     /** How far from the landing, or for a player walking on also from the level stretch of path behind it. */
     private double off(MoveSim sim, boolean walkingOn) {
         double off = Math.hypot(target.x() + 0.5 - sim.x, target.z() + 0.5 - sim.z);
         for (int i = index + 1; walkingOn && i < path.size() && path.get(i).y() == target.y() && WalkSteer.walkLike(path, i); i++) {
-            Vec3 a = path.get(i - 1).center();
-            Vec3 b = path.get(i).center();
-            double dx = b.x - a.x;
-            double dz = b.z - a.z;
-            double u = Math.clamp(((sim.x - a.x) * dx + (sim.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
-            off = Math.min(off, Math.hypot(a.x + dx * u - sim.x, a.z + dz * u - sim.z));
+            off = Math.min(off, beside(sim, path.get(i - 1).center(), path.get(i).center()));
         }
         return off;
     }

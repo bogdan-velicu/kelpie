@@ -17,13 +17,13 @@ import java.util.List;
  * player's yaw/pitch toward its target.
  *
  * <h2>Smoothness and determinism</h2>
- * The turn is applied once per tick, at the <i>end</i> of the tick after modules ran. Vanilla then
- * interpolates the view between the previous and the new rotation across the frames until the next
- * tick ({@code Entity.getYRot(partialTick)} lerps {@code yRotO -> yRot}). Within a tick the view therefore
- * moves at constant speed, so what makes a turn look smooth is how little that speed changes from one tick
- * to the next: {@link RotationRequest.Easing#SMOOTH} speeds up by a bounded amount per tick and slows down
- * along a braking curve that lands on the target. The tick-level sequence of angles depends only on the requests;
- * there is no randomness.
+ * The turn is applied once per tick, at the <i>end</i> of the tick after modules ran, and that is the rotation the game
+ * plays with. Vanilla draws the player's own view at exactly that rotation, without easing (it expects the mouse to turn
+ * it every frame), which shows a turn as twenty small jumps a second. So while a request steers, the view is drawn in
+ * between the last tick's rotation and this one's ({@link #viewYaw}, {@link #viewPitch}, applied by
+ * {@code LocalPlayerMixin}), and at the next tick it is exactly there.
+ * {@link RotationRequest.Easing#SMOOTH} changes the speed and the direction of a turn gradually ({@link Turn}), also
+ * from one request to the next. The tick-level sequence of angles depends only on the requests; there is no randomness.
  *
  * <h2>Free Look</h2>
  * Only the player's heading is written — never the camera. While a {@link CameraHooks} view override
@@ -48,8 +48,12 @@ public final class RotationManager {
     private static long sequence;
     private static RotationRequest current;
     private static float lastStep;
-    /** The last SMOOTH step, in degrees per tick: the next step may be at most {@code acceleration} faster. */
-    private static float turnSpeed;
+    /** How fast the camera turned in the last tick, degrees per tick: the next request goes on from there. */
+    private static float yawSpeed;
+    private static float pitchSpeed;
+    /** The same one tick earlier: how the turn being drawn now began. */
+    private static float yawSpeedBefore;
+    private static float pitchSpeedBefore;
 
     private RotationManager() {
     }
@@ -128,8 +132,13 @@ public final class RotationManager {
     public static void reset() {
         REQUESTS.clear();
         current = null;
-        lastStep = 0;
-        turnSpeed = 0;
+        rest();
+    }
+
+    /** In place of {@link #tick} while a menu is open: nothing turns, and the requests go on from here once it closes. */
+    public static void pause() {
+        current = null;
+        rest();
     }
 
     /** End-of-tick driver, called from {@code Actuation}. Framework only. */
@@ -178,48 +187,49 @@ public final class RotationManager {
             }
             return;
         }
-        lastStep = 0;
-        turnSpeed = 0;
+        rest();
     }
 
-    /**
-     * One deterministic step toward {@code want}: {@code {yaw, pitch, step, remaining}}. {@code prevSpeed} is the
-     * previous SMOOTH step, which limits how fast the turn may speed up.
-     */
-    static float[] step(float yaw, float pitch, Rotation want, RotationRequest r, float prevSpeed) {
-        float dy = Rotation.wrap(want.yaw() - yaw);
-        float dp = want.pitch() - pitch;
-        float dist = (float) Math.sqrt(dy * dy + dp * dp);
-        if (dist < 1.0e-3f) {
-            return new float[] {yaw, pitch, 0f, 0f};
-        }
-        float step = switch (r.easing) {
-            case LINEAR -> Math.min(dist, r.speed);
-            case TRACK -> Math.min(dist, Math.min(r.speed, Math.max(dist * 0.45f, Math.min(0.6f, r.speed))));
-            case SMOOTH -> {
-                float a = r.acceleration();
-                // Fastest speed from which the turn can still slow to a stop within dist, losing a per tick
-                // (discrete v = sqrt(2 a d)). Speeding up is limited to +a per tick; slowing down is not, and the
-                // step always heads straight for the target, so a moving target is never overshot.
-                float brake = (float) (Math.sqrt(2.0 * a * dist + a * a / 4.0) - a / 2.0);
-                yield Math.min(dist, Math.min(Math.min(r.speed, brake), Math.max(prevSpeed + a, Math.min(a, dist))));
-            }
-        };
-        float k = step / dist;
-        float ny = yaw + dy * k;
-        float np = Rotation.clampPitch(pitch + dp * k);
-        return new float[] {ny, np, step, dist - step};
+    private static void rest() {
+        lastStep = 0;
+        yawSpeed = 0;
+        pitchSpeed = 0;
+        yawSpeedBefore = 0;
+        pitchSpeedBefore = 0;
     }
 
     private static void apply(LocalPlayer player, RotationRequest r, Rotation want) {
-        float[] s = step(player.getYRot(), player.getXRot(), want, r, turnSpeed);
-        turnSpeed = r.easing == RotationRequest.Easing.SMOOTH ? s[2] : 0f;
-        if (s[2] > 0f) {
-            // yRotO is left alone: vanilla lerps yRotO -> yRot over the coming frames.
-            player.setYRot(s[0]);
-            player.setXRot(s[1]);
+        float yaw = player.getYRot();
+        float pitch = player.getXRot();
+        Turn.State s = switch (r.easing) {
+            case LINEAR -> Turn.straight(yaw, pitch, want, r.speed);
+            case TRACK -> {
+                float dist = (float) Math.hypot(Rotation.wrap(want.yaw() - yaw), want.pitch() - pitch);
+                yield Turn.straight(yaw, pitch, want, Math.min(r.speed, Math.max(dist * 0.45f, Math.min(0.6f, r.speed))));
+            }
+            case SMOOTH -> Turn.smooth(yaw, pitch, yawSpeed, pitchSpeed, want, r.speed, r.acceleration());
+        };
+        yawSpeedBefore = yawSpeed;
+        pitchSpeedBefore = pitchSpeed;
+        yawSpeed = s.yawSpeed();
+        pitchSpeed = s.pitchSpeed();
+        if (s.speed() > 0f) {
+            // The old rotation is left alone: the frames until the next tick are drawn in between.
+            player.setYRot(s.yaw());
+            player.setXRot(s.pitch());
         }
-        lastStep = s[2];
-        r.remaining = s[3];
+        lastStep = s.speed();
+        r.remaining = s.remaining();
+    }
+
+    // --- the view between two ticks --------------------------------------------------------------
+
+    /** The yaw to draw between the last tick ({@code from}) and this one ({@code to}); see {@link Turn#between}. */
+    public static float viewYaw(float from, float to, float partialTick) {
+        return Turn.between(from, to, yawSpeedBefore, partialTick);
+    }
+
+    public static float viewPitch(float from, float to, float partialTick) {
+        return Turn.between(from, to, pitchSpeedBefore, partialTick);
     }
 }

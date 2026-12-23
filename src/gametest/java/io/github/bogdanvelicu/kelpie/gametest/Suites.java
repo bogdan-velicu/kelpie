@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
 /**
  * Picks which gametest suites run. Pass {@code -Psuites=framework,mining} to {@code runClientGameTest}
  * (it becomes the {@code kelpie.suites} system property); with none given every suite runs.
- * Names: framework, clickgui, solvers, mining, recorder, devbridge, and
+ * Names: framework, clickgui, solvers, mining, combat, slayer, recorder, devbridge, and
  * mines (only when named: it needs a Bobby cache of the Dwarven Mines).
  */
 final class Suites {

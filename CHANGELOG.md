@@ -5,9 +5,38 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- Voidgloom Macro: plays Voidgloom Seraph quests in the Void Sepulture, from the Endermen to the boss and on to the next
+  quest. Played at tier IV; [what it goes by](docs/VOIDGLOOM.md).
+- Macros fight with bows as well: Mob Farm and the commission macro shoot from a distance, aim ahead of a moving mob, step
+  back when it gets close, and say so when the arrows run out or the bow does nothing to Endermen.
+
+### Changed
+
+- The Weapon Slot settings are gone. Macros fight with the weapon you hold when you start them, else the one you last fought
+  with if it is on your hotbar, and say which. Hold your weapon once: an old slot is not carried over.
+- One travel planner instead of the four Travel Modes. It works out what is fastest in seconds at your own speed: running,
+  teleporting with an Aspect of the End or Void, or running to an edge, flying across and running on. One switch, Allow
+  Teleporting, replaces Travel Mode for every macro; it is off if you had Walk everywhere, otherwise on. The Mining Macro's
+  routes therefore teleport too, unless you switch it off.
+- Turn Time and Mana Reserve have one value for every macro that uses them; the highest of your old ones is kept. Block reach
+  is read from the game, and a Blue Cheese drill on the hotbar is always used for the pickaxe ability. Gone, with a fixed
+  value: Give Up After, Pickobulus Min Ore, Titanium Radius and the commission macro's Movement.
+- Mob Farm keeps walking a round of the places where mobs turn up instead of waiting for one to come back, goes for the mob
+  with the shortest way on foot, rather for one ahead than behind, and only for mobs a player could know of.
+- Mob Farm's mobs are a list: tick or untick each one, remove it with the ×, add more with the field and its + button.
+- Macros leave a mob alone that another player is hunting with a Huntaxe.
+- The camera stands still while your inventory or a menu is open, like walking and clicking, and turns on once you close it.
+- Walking keeps to the middle of corridors, and climbs or jumps only where that is really quicker.
+
 ### Fixed
 
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
+- The camera moves smoothly while a macro turns it: it is drawn on every frame instead of jumping twenty times a second.
+- Macros look about level while walking and at a mob's eye level when fighting, instead of at the ground and its feet.
+- Walking down slabs and stairs is one straight run, without zigzag or braking at every half block.
+- A flight that fell below its plan no longer teleports back and forth between two spots until the mana is gone.
 
 ## [0.1.0] - 2026-12-22
 

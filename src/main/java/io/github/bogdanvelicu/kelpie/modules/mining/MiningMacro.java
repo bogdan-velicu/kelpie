@@ -1,11 +1,12 @@
 package io.github.bogdanvelicu.kelpie.modules.mining;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.Direction;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionMacroBase;
 import io.github.bogdanvelicu.kelpie.util.path.TeleportItem;
 import io.github.bogdanvelicu.kelpie.util.path.PathSettings;
-import io.github.bogdanvelicu.kelpie.modules.common.TravelMode;
+import io.github.bogdanvelicu.kelpie.modules.common.Travel;
 import io.github.bogdanvelicu.kelpie.config.KeybindManager;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.MacroModule;
@@ -120,11 +121,9 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
             "The blocks to mine, by their Minecraft id, e.g. diamond_ore. The " + ADD_BLOCK_KEY + " key adds the one you look at.")
             .visibleWhen(() -> target() == MiningBlocks.Target.CUSTOM);
 
-    // 4.5 is vanilla's block reach.
-    private final NumberSetting reach = number("Block Reach", "How far away a block may be and still be mined.", 4.5, 2.0, 6.0, 0.1);
 
     // 18 degrees a tick turns around in half a second; 0.1 is a half turn within one tick, so there is nothing below it.
-    private final NumberSetting turnTime = number("Turn Time", "How long turning to a block takes: 2 is twice as long, 0.5 half.", 1.0, 0.1, 3.0, 0.1);
+    private final NumberSetting turnTime = shared(SharedSettings.TURN_TIME);
 
     private final BooleanSetting sneak = bool("Sneak While Mining", "Stay crouched while mining.", false);
 
@@ -146,15 +145,9 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     private final StringListSetting routeName = strings("Route Name", "The route to walk (/kelpie routes list shows yours).")
             .visibleWhen(routeMode::isEnabled);
 
-    private final ModeSetting travelMode = mode("Travel Mode",
-            "How to get from waypoint to waypoint, on the Return Route too. Walk: on foot. AOTV: Direct: teleports straight "
-                    + "toward the waypoint through open air, and walks where that isn't possible and the last few blocks. "
-                    + "AOTV: Ground Route: walks and teleports along the way.",
-            new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND}, 0)
-            .visibleWhen(this::usesRoutes);
+    private final BooleanSetting allowTeleporting = shared(SharedSettings.ALLOW_TELEPORTING);
 
-    private final NumberSetting manaReserve = number("Mana Reserve", "Mana a teleport must leave behind; below it the macro walks.", 0, 0, 2000, 10)
-            .visibleWhen(() -> usesRoutes() && TravelMode.teleports(travelMode.getSelected()));
+    private final NumberSetting manaReserve = shared(SharedSettings.MANA_RESERVE);
 
     private final BooleanSetting renderRoute = bool("Render Route", "Draw the route in the world.", true)
             .visibleWhen(routeMode::isEnabled);
@@ -183,11 +176,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     private final BooleanSetting usePickaxeAbility = bool("Use Pickaxe Ability", "Use your pickaxe ability each time it is ready.", false);
     private final BooleanSetting speedBoostOnTopaz = bool("Speed Boost on Topaz Only", "Save Mining Speed Boost for topaz.", false)
             .visibleWhen(this::usesAbility);
-    private final NumberSetting pickobulusMinOre = number("Pickobulus Min Ore", "Throw Pickobulus only with this much ore within 6 blocks.", 30.0, 5.0, 64.0, 1.0)
-            .visibleWhen(this::usesAbility);
     private final BooleanSetting pickobulusInTunnels = bool("Pickobulus in Glacite Tunnels", "Throw Pickobulus in the Glacite Tunnels too.", false)
-            .visibleWhen(this::usesAbility);
-    private final BooleanSetting blueCheeseSwap = bool("Swap to Blue Cheese Drill", "Use the ability with the Blue Cheese drill on your hotbar, then go back to your tool.", false)
             .visibleWhen(this::usesAbility);
 
     private final BooleanSetting placeDeployable = bool("Place Deployable", "Put down the Will-o'-wisp or Glacite Lantern on your hotbar when starting.", false);
@@ -299,7 +288,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     }
 
     private PathSettings travel() {
-        return TravelMode.settings(travelMode.getSelected(), manaReserve.getInt());
+        return Travel.settings(allowTeleporting.isEnabled(), manaReserve.getInt());
     }
 
     // ------------------------------------------------------------------ lifecycle
@@ -338,7 +327,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
                 stop("§cRoute Name doesn't name a saved route with waypoints. /kelpie routes list shows yours.");
                 return;
             }
-            if (TravelMode.teleports(travelMode.getSelected()) && TeleportItem.find() == null) {
+            if (allowTeleporting.isEnabled() && TeleportItem.find() == null) {
                 say("§eNo Aspect of the End or Void on your hotbar, so the route is walked.");
             }
         } else {
@@ -443,7 +432,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     }
 
     private void applyMinerSettings() {
-        miner.reach = reach.getDouble();
+        miner.reach = Raycast.blockReach();
         miner.speed = (float) (TURN_SPEED / turnTime.getDouble());
         miner.sneak = sneak.isEnabled();
     }
@@ -597,7 +586,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     private boolean anchorsLeftNear(BlockPos w) {
         Minecraft mc = Minecraft.getInstance();
         for (BlockPos a : route.anchors()) {
-            if (a.closerThan(w, reach.getDouble() + 2) && isTargetState(mc.level.getBlockState(a))) {
+            if (a.closerThan(w, Raycast.blockReach() + 2) && isTargetState(mc.level.getBlockState(a))) {
                 return true;
             }
         }
@@ -618,7 +607,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
             return false;
         }
         veinWait = -1;
-        vein = RouteVein.of(ore, Minecraft.getInstance().player.getEyePosition(), reach.getDouble() + 1);
+        vein = RouteVein.of(ore, Minecraft.getInstance().player.getEyePosition(), Raycast.blockReach() + 1);
         usedStands.clear();
         failedWalks = 0;
         brokenAtStand = -1;
@@ -634,7 +623,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
         Level level = p.level();
         if (miner.broken == brokenAtStand) {
             // Nothing could be seen from here: the ore near this place is behind something, so the rest is chosen from.
-            vein.removeIf(b -> b.closerToCenterThan(p.getEyePosition(), reach.getDouble()));
+            vein.removeIf(b -> b.closerToCenterThan(p.getEyePosition(), Raycast.blockReach()));
         }
         useUp(p.blockPosition());
         int y = routeWalker.current().getY();
@@ -644,7 +633,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
             return false;
         }
         List<Map.Entry<BlockPos, Double>> ranked = CommissionMacroBase.standSpots(level, left, b -> 1, p.position(),
-                reach.getDouble(), usedStands, 0);
+                Raycast.blockReach(), usedStands, 0);
         if (ranked.isEmpty()) {
             return false;
         }
@@ -699,7 +688,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
             if (stayAtHeight.isEnabled() && Math.abs(c.getY() - startY) > 1) {
                 continue;
             }
-            if (c.closerToCenterThan(p.getEyePosition(), reach.getDouble())) {
+            if (c.closerToCenterThan(p.getEyePosition(), Raycast.blockReach())) {
                 continue; // in reach but not visible: walking next to it won't help
             }
             walkTarget = c;
@@ -801,11 +790,11 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     // ------------------------------------------------------------------ goblins
 
     private boolean tickGoblin(LocalPlayer p) {
-        if (goblin == null || !goblin.isAlive() || goblin.distanceTo(p) > reach.getDouble() + 1) {
+        if (goblin == null || !goblin.isAlive() || goblin.distanceTo(p) > Raycast.blockReach() + 1) {
             goblin = null;
-            Optional<Entity> g = EntityScanner.query().within(reach.getDouble()).withNametag("Golden Goblin").alive().nearest();
+            Optional<Entity> g = EntityScanner.query().within(Raycast.blockReach()).withNametag("Golden Goblin").alive().nearest();
             if (g.isEmpty()) {
-                g = EntityScanner.query().within(reach.getDouble()).withNametag("Diamond Goblin").alive().nearest();
+                g = EntityScanner.query().within(Raycast.blockReach()).withNametag("Diamond Goblin").alive().nearest();
             }
             if (g.isEmpty()) {
                 if (state == State.GOBLIN) {
@@ -854,11 +843,11 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
             if (!pickobulusInTunnels.isEnabled() && HypixelUtil.inZone("Glacite Tunnels")) {
                 return;
             }
-            if (miner.candidates(6).size() < pickobulusMinOre.getInt()) {
+            if (miner.candidates(6).size() < CommissionMacroBase.PICKOBULUS_MIN_ORE) {
                 return;
             }
         }
-        ability.use(toolSlot, blueCheeseSwap.isEnabled());
+        ability.use(toolSlot);
     }
 
     private void placeDeployable() {

@@ -397,6 +397,18 @@ public class FrameworkGameTest implements FabricClientGameTest {
                     + trace.get(trace.size() - 1)[0] + "/" + trace.get(trace.size() - 1)[1]);
             context.takeScreenshot("fw_02_rotation_on_target");
 
+            // Between two ticks the player's own view is drawn on the way from one rotation to the next.
+            Object viewOwner = new Object();
+            context.runOnClient(mc -> RotationManager.lookAt(viewOwner, 120f, 0f, RotationManager.PRIORITY_AIM, 12f));
+            context.waitTicks(4);
+            float[] view = context.computeOnClient(mc -> new float[] {mc.player.yRotO, mc.player.getViewYRot(0f),
+                    mc.player.getViewYRot(0.5f), mc.player.getViewYRot(1f), mc.player.getYRot()});
+            check(view[4] - view[0] > 1f, "not turning: " + java.util.Arrays.toString(view));
+            check(Math.abs(view[1] - view[0]) < 0.01f && Math.abs(view[3] - view[4]) < 0.01f
+                    && view[2] > view[0] + 0.2f && view[2] < view[4] - 0.2f, "the view jumps: " + java.util.Arrays.toString(view));
+            context.runOnClient(mc -> RotationManager.cancelAll(viewOwner));
+            context.waitTicks(20);
+
             // Higher priority wins; cancelling it falls back to the lower one.
             Object aimOwner = new Object();
             context.runOnClient(mc -> RotationManager.lookAt(aimOwner, -45f, -10f, RotationManager.PRIORITY_AIM, 30f));
@@ -487,6 +499,29 @@ public class FrameworkGameTest implements FabricClientGameTest {
                 mc.gui.setScreen(null);
             });
             context.waitTicks(2);
+
+            // The camera stands still too, in the middle of a turn, and finishes the turn afterwards.
+            float[] turn = context.computeOnClient(mc -> {
+                float from = mc.player.getYRot();
+                RotationManager.lookAt(owner, from + 120, 0, RotationManager.PRIORITY_AIM, 10f);
+                return new float[] {from, 0};
+            });
+            context.waitTicks(4);
+            context.runOnClient(mc -> {
+                turn[1] = mc.player.getYRot();
+                check(Math.abs(turn[1] - turn[0]) > 1 && Math.abs(turn[1] - turn[0]) < 100, "not in the middle of the turn: " + (turn[1] - turn[0]));
+                mc.gui.setScreen(new InventoryScreen(mc.player));
+            });
+            context.waitTicks(10);
+            context.runOnClient(mc -> {
+                check(mc.player.getYRot() == turn[1], "the camera turned with the inventory open: " + (mc.player.getYRot() - turn[1]));
+                mc.gui.setScreen(null);
+            });
+            context.waitTicks(30);
+            context.runOnClient(mc -> {
+                check(Math.abs(io.github.bogdanvelicu.kelpie.util.rotation.Rotation.wrap(mc.player.getYRot() - turn[0] - 120)) < 1, "the turn did not go on after the inventory closed");
+                RotationManager.cancelAll(owner);
+            });
 
             // ---------------------------------------------------------------- container click
             BlockPos chest = goalPos.offset(2, 0, 2);

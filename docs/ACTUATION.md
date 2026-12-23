@@ -30,7 +30,7 @@ Every actuation request takes an **owner** — pass `this` (your module). The fr
 |---|---|
 | your module is disabled (`setEnabled(false)`, keybind toggle) | **immediately**: all your key holds and pending clicks are dropped (keys go back to their physical state), your `InputSequence`s are cancelled, your rotation request ends, your `PathExecutor` walks are cancelled, your `BlockScanner` scans are closed |
 | world change / disconnect | everything from every owner is released, all scanner caches dropped |
-| a screen macros pause behind opens (inventory, a container, pause; not the chat or the mod's own screens, see `ScreenPolicy`) | all key holds are released and new `hold`s are refused (return `false`) until it closes; clicks into the container and `InputSequence` container steps still work |
+| a screen macros pause behind opens (inventory, a container, pause; not the chat or the mod's own screens, see `ScreenPolicy`) | all key holds are released, new `hold`s are refused (return `false`) and the camera stands still until it closes, then turns go on; clicks into the container and `InputSequence` container steps still work |
 | a hold's tick count runs out | that hold ends |
 
 So `onDisable()` does **not** need to release anything the framework handed out. Release earlier
@@ -176,10 +176,18 @@ Movement model: walk, diagonal (never cuts corners), one-block step-ups (jump), 
 whole blocks with an Autostep Talisman. Costs: water `+3`, danger blocks (fire, magma, cactus,
 berry bush, campfire, wither rose, dripstone, cobweb, powder snow) `+10`, lava forbidden unless
 `allowLava`. Limits: `maxNodes` (150k), `timeoutMs` (2000), region `maxRange` (400) plus margins.
-Not modelled: ladders/vines, doors, parkour beyond one-block gaps, placing blocks, flight. Blocks are
+Not modelled: ladders/vines, doors, parkour beyond one-block gaps, placing blocks. Blocks are
 broken only with a `DigRule` (below).
-With `teleport(true)` the walker also teleports (Instant Transmission, Etherwarp) with an Aspect of the End or Void on the
-hotbar, keeping `manaReserve` mana; `direct(true)` makes it click straight toward the goal through open air and walk only the rest. In the
+Costs are time, counted in blocks run at the player's own speed (`runSpeed`, filled in by the walker): a jump, climb or
+drop costs the ticks it takes (`TravelClock`), so the faster the player, the longer a way round is worth it.
+
+**Teleporting:** with `teleport(true)` the walker also teleports with an Aspect of the End or Void on the hotbar, keeping
+`manaReserve` mana. Macros get their settings from `Travel.settings()`, which follows the shared Allow Teleporting switch.
+`TravelPlanner` plans the way on foot, then searches for a mix of running and flying (`PathNode.Move.FLIGHT`: hops through the
+air, `via`), and takes the mix only when it saves clearly more than the clock's error. There is nothing to ask for: gaps
+are flown over when that is faster or the only way. `FlightPilot` picks each click from where the player really is.
+How long a hop and a run take is learned from the player's own walks (`TravelPace`, medians within bounds, until the game is
+closed), mana from `ManaModel`. A click for a speed bonus is made only after one was measured (`SpeedBonus`). In the
 Dwarven Mines searches can use the shipped navigation graph (`NavPlanner`; `useNavGraph`).
 
 ```java
@@ -314,8 +322,49 @@ same loop in a module.
 | `BlockMiner` | break target blocks one at a time with aim and timeouts |
 | `RouteWalker` / `MiningRoutes` | walk a saved waypoint route; load, edit (`/kelpie routes …`) and draw routes |
 | `MiningCommon` | tool slots, pickaxe-ability and death chat messages, Glacite cold |
-| `Engage` | walk to where an entity can really be hit or clicked, aim and click |
+| `Engage` | walk to where an entity can really be hit or clicked, aim and click; with a bow, shoot it from a distance |
+| `Attack` | only aim and click or shoot, from wherever the player stands |
+| `WeaponChoice` / `Weapon` | which weapon to fight with, and how it is used (melee, bow, mage) read from its lore |
 | `MiningHeat` | remember what was mined lately, to spread mining and draw the heatmap |
+
+### Fighting
+
+```java
+private final WeaponChoice weapons = new WeaponChoice(this::say);
+
+// when the macro starts, before anything else changes the held item:
+if (weapons.pick() == null) { stop(WeaponChoice.NONE); return; }
+
+// every tick with a target:
+Weapon weapon = weapons.hold();                       // selects its slot; says once which weapon it is
+if (engage == null || engage.target() != target) {
+    if (engage != null) { engage.cancel(); }
+    engage = Engage.fight(this, target, weapon, 20f, 4);   // degrees a tick; ticks between melee hits
+}
+switch (engage.tick(player)) {
+    case UNREACHABLE -> skip(target);
+    case CANT_HURT, NO_ARROWS -> stop(engage.problem());
+    default -> { }                                    // engage.clicked(), engage.landed()
+}
+```
+
+`pick()` takes what is held if it is a weapon, else the weapon last fought with. Do not rank weapons by damage, and do not
+add a setting for the slot. Mining tools, rods and teleport items are never picked; a mob that needs a mining tool is
+fought with `new Engage(..., Kind.ATTACK, ...)`, which clicks with whatever is held.
+
+`Engage` decides where to stand. A fight that decides that itself uses the `Attack` alone: it owns the camera and the
+clicks, never the movement keys or the hotbar.
+
+```java
+Attack attack = Attack.with(this, weapon, boss, 25f, 1);
+switch (attack.tick(player)) { case NO_LINE, STUCK -> moveElsewhere(); ... }
+attack.reaches(level, eye, boss.getBoundingBox());    // could it be hit from there?
+attack.spots(level, box, Set.of(), from);             // where to hit it from
+attack.stop();                                        // give the camera and keys back
+```
+
+Walk alongside it with `faceMovement(false)`. A new way of fighting is another `Attack` and a case in `Attack.with`; `MAGE`
+is recognised (`Weapon.ability()`: mana, cooldown) but still left-clicks.
 
 ---
 

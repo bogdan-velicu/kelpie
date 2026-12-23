@@ -44,9 +44,14 @@ public final class WalkSteer {
         PathNode n = path.get(k);
         return switch (n.move()) {
             case WALK, DIAGONAL, STEP -> true;
-            case DESCEND -> k > 0 && path.get(k - 1).y() - n.y() <= 1;
+            case DESCEND -> gentle(path, k);
             default -> false;
         };
+    }
+
+    /** True when node {@code k} is one level down: part of a slope, run down as it is run up, not a drop to line up. */
+    static boolean gentle(List<PathNode> path, int k) {
+        return k > 0 && path.get(k).move() == PathNode.Move.DESCEND && path.get(k - 1).y() - path.get(k).y() <= 1;
     }
 
     /** True when nodes {@code i}..{@code i+2} are all {@link #walkLike}: no jump or drop to line up soon. */
@@ -120,8 +125,9 @@ public final class WalkSteer {
         PathNode n = path.get(j);
         PathNode next = path.get(j + 1);
         // Diagonals cut between two cells that need not have a floor: being beside one is not being on the way.
+        // A step up or a drop counts once stood on its level, a little past it.
         boolean flat = n.move() == PathNode.Move.WALK || n.move() == PathNode.Move.START
-                || b.onGround() && n.move() == PathNode.Move.DESCEND; // landed a little past it
+                || b.onGround() && (n.move() == PathNode.Move.DESCEND || n.move() == PathNode.Move.STEP);
         if (!flat || next.y() != n.y() || next.move() == PathNode.Move.FLIGHT || Math.abs(b.pos().y - n.y()) > 0.6) {
             return false;
         }
@@ -295,8 +301,8 @@ public final class WalkSteer {
             camera = heading;
         }
         double aimDist = Math.hypot(aim.x - pos.x, aim.z - pos.z);
-        if (!precise && walkingOn(path, index) && aimDist < (b.onGround() ? CAMERA_MIN_AIM : CAMERA_MIN_AIM_AIR)) {
-            camera = b.yaw();
+        if (!precise && aimDist < (b.onGround() ? CAMERA_MIN_AIM : CAMERA_MIN_AIM_AIR)) {
+            camera = resting(b, path, index);
         }
 
         // Keys from the wanted direction relative to wherever the camera is: the best of the eight combos (W, W+D,
@@ -391,8 +397,61 @@ public final class WalkSteer {
         }
         lastBranch = "take-off";
         MoveSim.Keys k = t.keys().sim(false);
-        return new Step(step.headingYaw(), b.yaw(), true, step.distance(), k.forward(), k.back(), k.left(), k.right(), false,
+        return new Step(step.headingYaw(), resting(b, path, index), true, step.distance(), k.forward(), k.back(), k.left(), k.right(), false,
                 t.jump() ? Jump.PRESS : Jump.LET_GO_ON_GROUND, false);
+    }
+
+    /**
+     * The first node from {@code index} on that is not behind the player: walked past on the way to the next one, however
+     * far beside it. For looking ahead only, nothing says that there is a straight way on.
+     */
+    static int ahead(Vec3 pos, List<PathNode> path, int index) {
+        int i = index;
+        while (behind(pos, path, i)) {
+            i++;
+        }
+        return i;
+    }
+
+    private static boolean behind(Vec3 pos, List<PathNode> path, int i) {
+        if (i + 1 >= path.size() || !walkLike(path, i) || !walkLike(path, i + 1)) {
+            return false;
+        }
+        Vec3 a = path.get(i).center();
+        Vec3 b = path.get(i + 1).center();
+        return (pos.x - a.x) * (b.x - a.x) + (pos.z - a.z) * (b.z - a.z) > 0;
+    }
+
+    /** Where to go on along a new {@code path} that was planned from where the player was a moment ago. */
+    static int join(BlockGetter level, Body b, List<PathNode> path, float stepHeight) {
+        int i = advance(b, path, 1);
+        while (behind(b.pos(), path, i) && Math.abs(b.pos().y - path.get(i).y()) <= 1.25
+                && clearSlope(level, b.pos(), (int) Math.floor(b.pos().y + 0.01), path.get(i + 1).center(), path.get(i + 1).y(), stepHeight)) {
+            i++;
+        }
+        return i;
+    }
+
+    /** Up to this far (degrees) off the way a resting camera stays where it is. */
+    private static final float REST_WITHIN = 40f;
+    /** Which way the path leads is taken from where it is this far (blocks) from the player. */
+    private static final double WAY_AHEAD = 3;
+
+    /**
+     * The camera while there is no steady point to look at: the aim is too close, or the keys, relative to the camera,
+     * are chosen to bring the player down on a landing. It rests, unless it looks somewhere else than the way goes. On
+     * ground that falls every few steps one or the other is always the case, and a camera that rested through all of
+     * them had the player run whole slopes backwards.
+     */
+    private static float resting(Body b, List<PathNode> path, int index) {
+        for (int i = ahead(b.pos(), path, index); i < path.size() && path.get(i).move() != PathNode.Move.FLIGHT; i++) {
+            Vec3 c = path.get(i).center();
+            if (Math.hypot(c.x - b.pos().x, c.z - b.pos().z) >= WAY_AHEAD) {
+                float way = Rotation.between(b.pos(), new Vec3(c.x, b.pos().y, c.z)).yaw();
+                return Math.abs(Rotation.wrap(way - b.yaw())) <= REST_WITHIN ? b.yaw() : way;
+            }
+        }
+        return b.yaw();
     }
 
     /** {@code step}, or with a drop close by that it would overshoot, the keys that come down on it. */
@@ -414,8 +473,7 @@ public final class WalkSteer {
         }
         lastBranch = "landing";
         MoveSim.Keys k = keys.sim(false);
-        // The camera rests: the keys are relative to it.
-        return new Step(step.headingYaw(), b.yaw(), true, step.distance(), k.forward(), k.back(), k.left(), k.right(), false,
+        return new Step(step.headingYaw(), resting(b, path, index), true, step.distance(), k.forward(), k.back(), k.left(), k.right(), false,
                 step.jump(), false);
     }
 
@@ -455,8 +513,7 @@ public final class WalkSteer {
         }
         PathNode n = path.get(i);
         for (int k = i; k <= Math.min(path.size() - 1, i + 2); k++) {
-            PathNode.Move m = path.get(k).move();
-            if (m != PathNode.Move.WALK && m != PathNode.Move.DIAGONAL && m != PathNode.Move.STEP) {
+            if (!walkLike(path, k)) {
                 return true; // a jump or a drop here or within the next two nodes: speed down in time
             }
         }
@@ -475,13 +532,15 @@ public final class WalkSteer {
 
     /**
      * The farthest point up to {@link #LOOK_AHEAD} blocks along the path from the current node that the player can
-     * walk to in a straight line: flat nodes only (no jumps or drops in between), with a clear, floored corridor
-     * as wide as the player. Falls back to the current node.
+     * walk to in a straight line: level or sloping nodes (no jumps or real drops in between), with a clear, floored corridor
+     * as wide as the player. Around a bend it only skips path nodes while the line keeps {@link #ROOM} from walls and
+     * drops ({@link #keepsRoom}). Falls back to the path just ahead ({@link #rejoin}), or the current node.
      */
     static Vec3 lookAhead(BlockGetter level, List<PathNode> path, int index, Vec3 pos, float stepHeight) {
         PathNode first = path.get(index);
         Vec3 best = first.center();
-        if (first.move() == PathNode.Move.DESCEND && pos.y > first.y() + 0.5) {
+        boolean above = first.move() == PathNode.Move.DESCEND && pos.y > first.y() + 0.5;
+        if (above && !gentle(path, index)) {
             // Still above the cell being dropped into: aim into it. The edge rule below would shift the aim toward
             // the node after the landing, and where that one lies back under the ledge (a drop into a one-wide hole,
             // then out the side) the aim sits on the lip and the player shuffles there forever (random walk
@@ -495,9 +554,9 @@ public final class WalkSteer {
             if (n.move() == PathNode.Move.FLIGHT) {
                 break; // a flight starts exactly on its launch spot (the node before it): walk there, not beyond
             }
-            if (n.move() != PathNode.Move.WALK && n.move() != PathNode.Move.DIAGONAL && n.move() != PathNode.Move.STEP) {
+            if (!walkLike(path, j)) {
                 // A jump/drop ahead: head for the edge it starts from, so the approach is one straight line.
-                if (best == a.center() || best.equals(a.center())) {
+                if (!above && best == a.center() || best.equals(a.center())) {
                     best = a.center().add((n.x() - a.x()) * 0.4, 0, (n.z() - a.z()) * 0.4);
                 }
                 break;
@@ -506,20 +565,120 @@ public final class WalkSteer {
             if (travelled > LOOK_AHEAD) {
                 break;
             }
-            // Steps (slabs, stairs) planned along one axis zigzag up a slope taken at an angle: walk straight up it.
-            if (n.y() == first.y() ? !clearLine(level, pos, n.center(), n.y())
+            // Steps (slabs, stairs) planned along one axis zigzag on a slope taken at an angle: walk it straight.
+            if (n.y() == first.y() && !above ? !clearLine(level, pos, n.center(), n.y())
                     : !clearSlope(level, pos, (int) Math.floor(pos.y + 0.01), n.center(), n.y(), stepHeight)) {
+                break;
+            }
+            if (!keepsRoom(level, path, index, j, pos)) {
                 break;
             }
             best = n.center();
         }
+        if (!above && best.equals(first.center())) {
+            Vec3 ahead = rejoin(level, path, index, pos);
+            return ahead != null ? ahead : best;
+        }
         return best;
+    }
+
+    /** How far along the path {@link #rejoin} aims, and how far beside it the player may be for that. */
+    private static final double REJOIN_AHEAD = 3.0;
+    private static final double REJOIN_BESIDE = 2.5;
+
+    /**
+     * Where to get back onto the path once the current node is a corner already left behind: a point on the stretch
+     * after it, a little ahead of the player, that can be walked to straight. Null while the corner is still ahead.
+     * Aiming at the corner itself then would turn the player around, and around again as soon as the way on is clear.
+     */
+    private static Vec3 rejoin(BlockGetter level, List<PathNode> path, int index, Vec3 pos) {
+        if (index + 1 >= path.size()) {
+            return null;
+        }
+        PathNode a = path.get(index);
+        PathNode b = path.get(index + 1);
+        if (a.move() != PathNode.Move.WALK && a.move() != PathNode.Move.STEP || b.move() != PathNode.Move.WALK || a.y() != b.y()
+                || Math.abs(pos.y - a.y()) > 0.6) {
+            return null;
+        }
+        Vec3 from = a.center();
+        double dx = b.x() - a.x();
+        double dz = b.z() - a.z();
+        double len = Math.hypot(dx, dz);
+        double along = ((pos.x - from.x) * dx + (pos.z - from.z) * dz) / len;
+        double beside = Math.abs((pos.x - from.x) * dz - (pos.z - from.z) * dx) / len;
+        if (along <= 0 || beside > REJOIN_BESIDE) {
+            return null;
+        }
+        for (double d = Math.min(len, along + REJOIN_AHEAD); d > along; d -= 0.5) {
+            Vec3 p = from.add(dx * d / len, 0, dz * d / len);
+            if (clearLine(level, pos, p, a.y())) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** Room (blocks) kept to each side of a line that leaves the path to cut a bend. */
+    static final double ROOM = 1.3;
+    /** A line this close (blocks) to the nodes it skips is the path itself, however narrow that is. */
+    static final double ON_PATH = 0.6;
+
+    /**
+     * Whether walking straight from {@code pos} to node {@code j} is fine for what it skips: it stays on the path, or it
+     * has {@link #ROOM} on both sides. The path keeps to the middle of a corridor; the shortest line the body fits
+     * through would leave it for the inner wall at every bend.
+     */
+    private static boolean keepsRoom(BlockGetter level, List<PathNode> path, int index, int j, Vec3 pos) {
+        Vec3 to = path.get(j).center();
+        double dx = to.x - pos.x;
+        double dz = to.z - pos.z;
+        double len = Math.hypot(dx, dz);
+        if (len < 1e-6) {
+            return true;
+        }
+        boolean on = true;
+        for (int i = index; i < j && on; i++) {
+            Vec3 c = path.get(i).center();
+            on = Math.abs((c.x - pos.x) * dz - (c.z - pos.z) * dx) / len <= ON_PATH;
+        }
+        if (on) {
+            return true;
+        }
+        // Down a level the end counts too: a landing with nothing beside it is reached along the path, not across the edge.
+        double until = path.get(j).y() < pos.y - 0.6 ? len + 0.25 : len - 0.5;
+        for (double t = 1; t < until; t += 0.5) {
+            int y = (int) Math.floor(pos.y + (to.y - pos.y) * t / len + 0.5);
+            for (int side = -1; side <= 1; side += 2) {
+                int x = (int) Math.floor(pos.x + (dx * t + side * dz * ROOM) / len);
+                int z = (int) Math.floor(pos.z + (dz * t - side * dx * ROOM) / len);
+                if (wallOrDrop(level, x, y, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Something at head height beside feet level {@code y}, or no floor for three blocks down. */
+    private static boolean wallOrDrop(BlockGetter level, int x, int y, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        if (!BlockClass.has(BlockClass.of(level.getBlockState(m.set(x, y + 1, z))), BlockClass.PASSABLE)) {
+            return true;
+        }
+        for (int d = 0; d <= 4; d++) {
+            int f = BlockClass.of(level.getBlockState(m.set(x, y - d, z)));
+            if (!BlockClass.has(f, BlockClass.PASSABLE) || BlockClass.has(f, BlockClass.WATER)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
      * True when a 0.6-wide player can walk straight from {@code from} (feet block {@code fromY}) to {@code to} (feet
      * block {@code toY}) over ground that rises or falls gently: along the line the floor under the player never
-     * rises by more than {@code stepHeight} or falls by more than half a block between samples a quarter block apart, with
+     * rises by more than {@code stepHeight} or falls by more than a block between samples a quarter block apart, with
      * room for the body above it.
      */
     static boolean clearSlope(BlockGetter level, Vec3 from, int fromY, Vec3 to, int toY, float stepHeight) {
@@ -539,7 +698,7 @@ public final class WalkSteer {
                 return false;
             }
             double surface = surface(level, x, z, feet);
-            if (!Double.isNaN(last) && (surface - last > stepHeight || last - surface > 0.6)) {
+            if (!Double.isNaN(last) && (surface - last > stepHeight || last - surface > 1.05)) {
                 return false;
             }
             // Up a whole block the body rises before it is over it: the head needs the room where it stood, too.

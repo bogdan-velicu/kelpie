@@ -18,6 +18,7 @@ import io.github.bogdanvelicu.kelpie.modules.qol.NpcFinder;
 import io.github.bogdanvelicu.kelpie.modules.solvers.AutoChronomatron;
 import io.github.bogdanvelicu.kelpie.modules.solvers.AutoExperiments;
 import io.github.bogdanvelicu.kelpie.modules.solvers.AutoSuperpairs;
+import io.github.bogdanvelicu.kelpie.modules.slayer.VoidgloomMacro;
 import io.github.bogdanvelicu.kelpie.modules.solvers.AutoUltrasequencer;
 
 /**
@@ -49,6 +50,7 @@ public final class ModuleRegistry {
         register(new PathfinderDebugHud());
         register(new ProfitTracker());
         register(new RotationDebugHud());
+        register(new VoidgloomMacro());
         // --- new modules go here (alphabetical) ---
     }
 
