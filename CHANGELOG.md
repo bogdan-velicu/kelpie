@@ -20,18 +20,25 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
   teleporting with an Aspect of the End or Void, or running to an edge, flying across and running on. One switch, Allow
   Teleporting, replaces Travel Mode for every macro; it is off if you had Walk everywhere, otherwise on. The Mining Macro's
   routes therefore teleport too, unless you switch it off.
-- Turn Time and Mana Reserve have one value for every macro that uses them; the highest of your old ones is kept. Block reach
-  is read from the game, and a Blue Cheese drill on the hotbar is always used for the pickaxe ability. Gone, with a fixed
-  value: Give Up After, Pickobulus Min Ore, Titanium Radius and the commission macro's Movement.
-- Mob Farm keeps walking a round of the places where mobs turn up instead of waiting for one to come back, goes for the mob
-  with the shortest way on foot, rather for one ahead than behind, and only for mobs a player could know of.
 - Mob Farm's mobs are a list: tick or untick each one, remove it with the ×, add more with the field and its + button.
 - Macros leave a mob alone that another player is hunting with a Huntaxe.
 - The camera stands still while your inventory or a menu is open, like walking and clicking, and turns on once you close it.
-- Walking keeps to the middle of corridors, and climbs or jumps only where that is really quicker.
+- Fewer settings. Turn Time, Mana Reserve and the experiments' Click Delay have one value for every macro that uses them; the
+  highest of your old ones is kept. Block reach is read from the game, and a Blue Cheese drill on the hotbar is always used for
+  the pickaxe ability. Gone, with a fixed value: Give Up After, Pickobulus Min Ore, Titanium Radius, the commission macro's
+  Movement and Debug Board.
+- Mob Farm keeps walking a round of the places where mobs turn up instead of waiting for one to come back: they appear as
+  you come near. It works the round out from the ground around where you start it, tries the ground next to where it finds
+  mobs, leaves out what stays empty, and shows the round in the world.
+- Mob Farm goes for the mob with the shortest way on foot instead of the nearest through walls and floors, changes to one
+  that is clearly nearer, and walks one floor at a time. It counts only the mobs you killed, not those of others.
+- Walking keeps to the middle of corridors and tunnels and rounds corners with some room, instead of running along the walls.
+- Mob Farm rather goes for a mob ahead than turns round for one behind, and only for mobs a player could know of.
+- Routes climb and jump only where that is really quicker, so a fast player walks round a pillar instead of over it.
 
 ### Fixed
 
+- A walk that cut a corner no longer turns back to it when a block edge is in the way.
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
 - The camera moves smoothly while a macro turns it: it is drawn on every frame instead of jumping twenty times a second.
 - Macros look about level while walking and at a mob's eye level when fighting, instead of at the ground and its feet.

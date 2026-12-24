@@ -1,11 +1,11 @@
 package io.github.bogdanvelicu.kelpie.modules.solvers;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
 import io.github.bogdanvelicu.kelpie.setting.NumberSetting;
-import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.util.container.ContainerUtil;
 import io.github.bogdanvelicu.kelpie.util.game.ItemUtil;
 import io.github.bogdanvelicu.kelpie.util.hud.HudComponent;
@@ -52,17 +52,12 @@ public class AutoSuperpairs extends Module {
     private static final int END_CLOSE_TICKS = 20;
     private int endTicks;
 
-    private final NumberSetting clickDelay =
-            number("Click Delay", "Ticks between clicks (20 ticks = 1s). Higher is slower but safer.", 4, 1, 20, 1);
+    private final NumberSetting clickDelay = shared(SharedSettings.CLICK_DELAY);
 
 
     private final BooleanSetting showHud =
             bool("Show Stats HUD", "Show a small solver status overlay while Superpairs is open.", true);
 
-    private final BooleanSetting debugBoard =
-            bool("Debug Board",
-                    "When the GUI opens, print what the solver sees (grid size, tiles, a sample tile). "
-                            + "Helps tune tile-reading; turn off once it works.", false);
 
     /** Turn state: IDLE picks a tile to reveal; AWAIT_* are waiting for a clicked tile to flip up. */
     private enum Phase { IDLE, AWAIT_FIRST, AWAIT_SECOND }
@@ -119,7 +114,7 @@ public class AutoSuperpairs extends Module {
         }
 
         // Diagnostic: dump each Superpairs board we open once.
-        if (debugBoard.isEnabled() && id != lastDumpId) {
+        if (id != lastDumpId) {
             lastDumpId = id;
             reportBoard(ContainerUtil.title());
         }
@@ -429,7 +424,6 @@ public class AutoSuperpairs extends Module {
     private void reportBoard(String title) {
         int grid = ContainerUtil.containerSize();
         int faceDown = 0;
-        String sample = "none";
         for (int i = 0; i < grid; i++) {
             ItemStack s = ContainerUtil.item(i);
             if (s.isEmpty()) {
@@ -438,15 +432,9 @@ public class AutoSuperpairs extends Module {
             if (ItemUtil.lore(s).stream().anyMatch(l -> l.contains(LORE_FACE_DOWN))) {
                 faceDown++;
             }
-            if ("none".equals(sample)) {
-                sample = "slot " + i + " name='" + ItemUtil.name(s) + "' x" + s.getCount()
-                        + " id=" + ItemUtil.vanillaId(s);
-            }
         }
-        ChatUtil.sendPrefixed("GUI \"" + title + "\": " + grid + " grid slots, " + faceDown
-                + " face-down tiles. Full board -> logs/latest.log ([Kelpie][board]).");
-
-        Kelpie.LOGGER.info("[Kelpie][board] GUI \"{}\" grid={} total={}", title, grid, ContainerUtil.size());
+        Kelpie.LOGGER.info("[Kelpie][board] GUI \"{}\" grid={} total={} face down={}", title, grid, ContainerUtil.size(),
+                faceDown);
         for (int i = 0; i < grid; i++) {
             ItemStack s = ContainerUtil.item(i);
             if (s.isEmpty()) {
