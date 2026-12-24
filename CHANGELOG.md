@@ -7,6 +7,11 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ### Changed
 
+- Mob Farm keeps walking a round of the places where mobs turn up instead of waiting for one to come back: they appear as
+  you come near. It works the round out from the ground around where you start it, tries the ground next to where it finds
+  mobs, leaves out what stays empty, and shows the round in the world.
+- Mob Farm goes for the mob with the shortest way on foot instead of the nearest through walls and floors, changes to one
+  that is clearly nearer, and walks one floor at a time. It counts only the mobs you killed, not those of others.
 - Walking keeps to the middle of corridors and tunnels and rounds corners with some room, instead of running along the walls.
 
 ### Fixed
