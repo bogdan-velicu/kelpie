@@ -111,7 +111,8 @@ public final class NavPlanner {
         PathSettings walk = s.copy();
         walk.flight(0, 0);
         walk.allowPartial = false;
-        Pathfinder.Grid grid = new Pathfinder.Grid(snap, walk);
+        // The graph's edges are priced by length alone, so the ways onto and off it are too.
+        Pathfinder.Grid grid = new Pathfinder.Grid(snap, walk.copy().wallPenalty(0));
         boolean teleports = s.flightRange > 0 && Math.abs(s.flightRange - g.range) < 0.5;
         double manaCost = teleports ? s.manaWeight * s.flightMana : 0;
 
@@ -253,7 +254,7 @@ public final class NavPlanner {
         if (!walk(snap, walk, cur, goal, path, cancelled, t0)) {
             return partial(path, explored, t0, "walk from the graph to the goal failed");
         }
-        return new PathResult(PathResult.Status.FOUND, Pathfinder.straighten(grid, path), explored, ms(t0), "");
+        return new PathResult(PathResult.Status.FOUND, Pathfinder.straighten(new Pathfinder.Grid(snap, walk), path), explored, ms(t0), "");
     }
 
     /** How far (blocks) a place may be from the graph's nodes for {@link #route}. */

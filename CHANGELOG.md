@@ -5,8 +5,13 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Changed
+
+- Walking keeps to the middle of corridors and tunnels and rounds corners with some room, instead of running along the walls.
+
 ### Fixed
 
+- A walk that cut a corner no longer turns back to it when a block edge is in the way.
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
 
 ## [0.1.0] - 2026-12-22
