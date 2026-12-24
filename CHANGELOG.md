@@ -12,9 +12,11 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
   mobs, leaves out what stays empty, and shows the round in the world.
 - Mob Farm goes for the mob with the shortest way on foot instead of the nearest through walls and floors, changes to one
   that is clearly nearer, and walks one floor at a time. It counts only the mobs you killed, not those of others.
+- Walking keeps to the middle of corridors and tunnels and rounds corners with some room, instead of running along the walls.
 
 ### Fixed
 
+- A walk that cut a corner no longer turns back to it when a block edge is in the way.
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
 
 ## [0.1.0] - 2026-12-22

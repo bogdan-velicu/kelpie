@@ -273,7 +273,9 @@ public final class Pathfinder {
     /**
      * The route with its zigzags pulled straight: from each kept point, the in-between walk points are dropped up to
      * the farthest one on the same level that a straight line reaches over walkable ground the whole player's width
-     * (no fluids, no gaps). A block grid gives staircase diagonals and small detours; players walk straight lines.
+     * (no fluids, no gaps), and only where that line costs no more than the walk it replaces: a line pulled tight around
+     * a bend would run along its inner wall. A block grid gives staircase diagonals and small detours; players walk
+     * straight lines.
      */
     static List<PathNode> straighten(Grid g, List<PathNode> path) {
         if (path.size() < 3) {
@@ -285,12 +287,14 @@ public final class Pathfinder {
         while (i < path.size() - 1) {
             PathNode a = path.get(i);
             int best = i + 1;
+            double walked = 0; // cost of the walk from a to path[k] as it is
             for (int k = i + 1; k < Math.min(path.size(), i + STRAIGHTEN_AHEAD); k++) {
                 PathNode b = path.get(k);
                 if ((b.move() != PathNode.Move.WALK && b.move() != PathNode.Move.DIAGONAL) || b.y() != a.y()) {
                     break;
                 }
-                if (k > i + 1 && straight(g, a, b)) {
+                walked += g.lineCost(path.get(k - 1), b);
+                if (k > i + 1 && straight(g, a, b) && g.lineCost(a, b) <= walked + STRAIGHTEN_SLACK) {
                     best = k;
                 }
             }
@@ -300,6 +304,9 @@ public final class Pathfinder {
         }
         return out;
     }
+
+    /** A straight line may cost this much more (blocks) than the walk it replaces: one line beats two for a hair. */
+    static final double STRAIGHTEN_SLACK = 0.25;
 
     /** Whether the straight walk from {@code a} to {@code b} (same level) is on walkable, harmless ground throughout. */
     static boolean straight(Grid g, PathNode a, PathNode b) {
@@ -456,7 +463,91 @@ public final class Pathfinder {
         }
 
         void add(List<Edge> out, int x, int y, int z, double base, PathNode.Move move) {
-            out.add(new Edge(x, y, z, base + penalty(x, y, z), move));
+            double beside = move == PathNode.Move.DIAGONAL ? 1.41421356 * closeness(x, y, z) : closeness(x, y, z);
+            out.add(new Edge(x, y, z, base + penalty(x, y, z) + beside, move));
+        }
+
+        /** Share of {@link PathSettings#wallPenalty} at one, two and three blocks from a wall or a drop. */
+        private static final double[] CLOSE = {1, 0.4, 0.15};
+        private static final byte UNKNOWN = -1;
+        private final it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap sides = new it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap();
+        private final it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap near = new it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap();
+
+        {
+            sides.defaultReturnValue(UNKNOWN);
+            near.defaultReturnValue(UNKNOWN);
+        }
+
+        /**
+         * Extra cost per block walked at (x, y, z) for the nearest wall or drop beside it. Drops count too: with walls
+         * alone, a way along a cliff would move from the rock to the edge.
+         */
+        double closeness(int x, int y, int z) {
+            if (s.wallPenalty <= 0) {
+                return 0;
+            }
+            long k = BlockPos.asLong(x, y, z);
+            byte d = near.get(k);
+            if (d == UNKNOWN) {
+                d = (byte) nearestSide(x, y, z);
+                near.put(k, d);
+            }
+            return d > CLOSE.length ? 0 : s.wallPenalty * CLOSE[d - 1];
+        }
+
+        /** Blocks to the nearest wall or drop around a node, 1 to 3; 4 = none that close. */
+        private int nearestSide(int x, int y, int z) {
+            for (int d = 1; d <= CLOSE.length; d++) {
+                if (side(x + d, y, z) || side(x - d, y, z) || side(x, y, z + d) || side(x, y, z - d)) {
+                    return d;
+                }
+                // Diagonals are 1.4 times as far: those one off count with the straight ones two off.
+                if (d > 1 && (side(x + d - 1, y, z + d - 1) || side(x - d + 1, y, z - d + 1)
+                        || side(x + d - 1, y, z - d + 1) || side(x - d + 1, y, z + d - 1))) {
+                    return d;
+                }
+            }
+            return CLOSE.length + 1;
+        }
+
+        /** A wall (something at head height, or too high to step on) or a drop of over three blocks. Steps are neither. */
+        private boolean side(int x, int y, int z) {
+            long k = BlockPos.asLong(x, y, z);
+            byte v = sides.get(k);
+            if (v == UNKNOWN) {
+                boolean wall;
+                int feet = flags(x, y, z);
+                if ((flags(x, y + 1, z) & BlockClass.PASSABLE) == 0) {
+                    wall = true;
+                } else if ((feet & BlockClass.PASSABLE) == 0) {
+                    wall = (feet & BlockClass.STANDABLE) == 0; // a fence; a block to step up on is no wall
+                } else {
+                    wall = true;
+                    for (int down = 0; down <= 3 && wall; down++) {
+                        wall = !floor(x, y - down, z) && !water(x, y - down, z);
+                    }
+                }
+                v = (byte) (wall ? 1 : 0);
+                sides.put(k, v);
+            }
+            return v == 1;
+        }
+
+        /** Cost of walking the straight line between two nodes on one level, with what is beside it. */
+        double lineCost(PathNode a, PathNode b) {
+            double dx = b.x() - a.x();
+            double dz = b.z() - a.z();
+            double len = Math.hypot(dx, dz);
+            if (s.wallPenalty <= 0 || len < 1e-6) {
+                return len;
+            }
+            int n = Math.max(1, (int) Math.ceil(len / 0.5));
+            double beside = 0;
+            for (int i = 0; i < n; i++) {
+                double t = (i + 0.5) / n;
+                beside += closeness((int) Math.floor(a.x() + 0.5 + dx * t), a.y(), (int) Math.floor(a.z() + 0.5 + dz * t));
+            }
+            return len + len * beside / n;
         }
 
         /**
