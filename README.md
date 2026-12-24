@@ -18,11 +18,11 @@ input and aiming layer, and bug reports that can be replayed.
 |:---:|:---:|:---:|
 | <img src="docs/media/clips/mining.webp" alt="The macro mining one block of mithril and titanium after another" width="260"> | <img src="docs/media/clips/travel.webp" alt="The macro crossing the Dwarven Mines with Aspect of the Void teleports" width="260"> | <img src="docs/media/clips/combat.webp" alt="The macro killing Glacite Walkers one after another" width="260"> |
 
-**Voidgloom Macro**
+**Voidgloom Macro and Mob Farm**
 
-| The last laser phase and the kill |
-|:---:|
-| <img src="docs/media/clips/voidgloom.webp" alt="The macro reaching a beacon, jumping over the lasers of a tier IV Voidgloom Seraph and killing it" width="260"> |
+| Voidgloom: the last laser phase and the kill | Mob Farm: Zealot Bruisers |
+|:---:|:---:|
+| <img src="docs/media/clips/voidgloom.webp" alt="The macro reaching a beacon, jumping over the lasers of a tier IV Voidgloom Seraph and killing it" width="260"> | <img src="docs/media/clips/mob-farm.webp" alt="The macro walking from one Zealot Bruiser to the next and killing them" width="260"> |
 
 **Auto Experiments**
 
@@ -30,7 +30,7 @@ input and aiming layer, and bug reports that can be replayed.
 |:---:|:---:|:---:|
 | <img src="docs/media/clips/chronomatron.webp" alt="Chronomatron rounds 11 and 12 being repeated" width="260"> | <img src="docs/media/clips/ultrasequencer.webp" alt="Two Ultrasequencer rounds with seven and eight numbers" width="260"> | <img src="docs/media/clips/superpairs.webp" alt="A game of Superpairs from the first tile to the end" width="260"> |
 
-The commission, Voidgloom and Ultrasequencer clips run at normal speed; the Voidgloom one leaves out a few seconds
+The commission, Voidgloom, Mob Farm and Ultrasequencer clips run at normal speed; the Voidgloom one leaves out a few seconds
 before the kill. In Chronomatron the part where the game shows the pattern is sped up, and all of Superpairs is. The
 green highlight, and the labels and outlines in the Voidgloom clip, come from other mods.
 
@@ -38,7 +38,7 @@ green highlight, and the labels and outlines in the Voidgloom clip, come from ot
 
 "Checked" says how far each part has been tried:
 
-- **Played**: development builds of it have run on Hypixel. Parts were reworked for 0.1.0 and have since only been tested
+- **Played**: development builds of it have run on Hypixel. Parts were reworked since and have only been tested
   in simulation.
 - **Simulation**: automated tests only, in a singleplayer world that imitates Hypixel. Not yet played on Hypixel.
 - **Unit tests**: only its rules are tested, such as reading a chat or tab line. Not yet tried in a world.
@@ -57,7 +57,7 @@ green highlight, and the labels and outlines in the Voidgloom clip, come from ot
 The macros walk with the pathfinder, which uses your speed, Jump Boost and Autostep Talisman. The commission macros can
 also teleport with an Aspect of the End or Aspect of the Void on your hotbar, and so do the Mining Macro's routes and Nucleus
 Route: they run where running is faster and fly where that saves time, across gaps too. Allow Teleporting, one switch for all of
-them, is on by default (the mixed routes: simulation only).
+them, is on by default.
 
 To mine along a route, for example a round of gold or diamond spots:
 

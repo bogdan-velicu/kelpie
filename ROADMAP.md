@@ -6,7 +6,7 @@ here may exist as an idea or a draft only; the README says what has so far been 
 
 ## Shipped
 
-In 0.1.0, or since then on `main`; what each does and how far it has been checked is in the [README](README.md#whats-in-it).
+In 0.2.0; what each does and how far it has been checked is in the [README](README.md#whats-in-it).
 
 - **Commissions**: the Dwarven Mines, with Raffles
 - **Mining**: Mining Macro with saved routes, Chest Solver, Nucleus Route

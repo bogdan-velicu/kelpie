@@ -5,6 +5,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+The first slayer macro, a new way to travel, and fixes from playing. All playing has been on Minecraft 26.2.
+
 ### Added
 
 - Voidgloom Macro: plays Voidgloom Seraph quests in the Void Sepulture, from the Endermen to the boss and on to the next
@@ -91,5 +95,6 @@ played on Hypixel and which have only been tested in simulation.
   player names), for working out new features from real play. [How to use it](docs/RECORDING.md).
 - Outcome records of walks and commissions, summed up by `/kelpie stats`.
 
-[Unreleased]: https://github.com/bogdan-velicu/kelpie/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/bogdan-velicu/kelpie/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/bogdan-velicu/kelpie/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bogdan-velicu/kelpie/releases/tag/v0.1.0
