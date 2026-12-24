@@ -1,6 +1,8 @@
 package io.github.bogdanvelicu.kelpie.modules.mining;
 
+import io.github.bogdanvelicu.kelpie.modules.common.FightBack;
 import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
+import io.github.bogdanvelicu.kelpie.modules.common.WeaponChoice;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.Direction;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionMacroBase;
@@ -62,7 +64,7 @@ import java.util.Set;
 public class MiningMacro extends MacroModule<MiningMacro.State> {
     public enum State {
         STARTING("Starting"), MINING("Mining"), MOVING("Walking to ore"), ROUTE("Walking the route"),
-        RETURNING("Walking back"), WARPING("Warming up"), GOBLIN("Fighting a goblin"), IDLE("No ore in reach");
+        RETURNING("Walking back"), WARPING("Warming up"), GOBLIN("Fighting"), IDLE("No ore in reach");
 
         final String label;
 
@@ -179,7 +181,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     private final BooleanSetting pickobulusInTunnels = bool("Pickobulus in Glacite Tunnels", "Throw Pickobulus in the Glacite Tunnels too.", false)
             .visibleWhen(this::usesAbility);
 
-    private final BooleanSetting placeDeployable = bool("Place Deployable", "Put down the Will-o'-wisp or Glacite Lantern on your hotbar when starting.", false);
+    private final BooleanSetting placeDeployable = bool("Place Deployable", "Put down the best lantern or Will-o'-wisp on your hotbar when starting.", false);
 
     private final BooleanSetting showStatsHud = bool("Show Stats HUD", "Show what is mined, how much and how fast.", true);
 
@@ -214,6 +216,10 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     private int toolSlot = -1;
     private final PickaxeAbility ability = new PickaxeAbility(this);
     private Entity goblin;
+    /** Mobs that attack while the macro mines: hit back from where it stands, with the weapon. */
+    private final FightBack fightBack = new FightBack();
+    private final WeaponChoice weapons = new WeaponChoice(this::say);
+    private boolean hitsBack;
     private boolean pendingReturn;
     private Level startLevel;
 
@@ -333,6 +339,8 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
         } else {
             route = null;
         }
+        weapons.pick(); // before the mining tool is taken in hand
+        fightBack.reset();
         startY = p.getBlockY();
         startLevel = p.level();
         miner.targetsAt(this::isTargetState, (pos, st) -> rankOf(st) + anchorBonus(pos)).filter(pos -> allowed(pos) && (vein == null || vein.contains(pos)));
@@ -502,7 +510,8 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
             startWarp();
             return;
         }
-        if (attackGoblins.isEnabled() && tickGoblin(p)) {
+        Entity attacker = fightBack.tick(p);
+        if ((attacker != null || goblin != null || attackGoblins.isEnabled()) && tickGoblin(p, attacker)) {
             return;
         }
         if (vein != null && timer % 5 == 0) {
@@ -789,11 +798,14 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
 
     // ------------------------------------------------------------------ goblins
 
-    private boolean tickGoblin(LocalPlayer p) {
-        if (goblin == null || !goblin.isAlive() || goblin.distanceTo(p) > Raycast.blockReach() + 1) {
+    /** Hits a rare goblin or, before that, {@code attacker}: a mob that hits the player. Only from where it stands. */
+    private boolean tickGoblin(LocalPlayer p, Entity attacker) {
+        if (goblin == null || !goblin.isAlive() || goblin.distanceTo(p) > Raycast.blockReach() + 1 || hitsBack && goblin != attacker) {
             goblin = null;
-            Optional<Entity> g = EntityScanner.query().within(Raycast.blockReach()).withNametag("Golden Goblin").alive().nearest();
-            if (g.isEmpty()) {
+            hitsBack = attacker != null && attacker.distanceTo(p) <= Raycast.blockReach();
+            Optional<Entity> g = hitsBack ? Optional.of(attacker) : !attackGoblins.isEnabled() ? Optional.empty()
+                    : EntityScanner.query().within(Raycast.blockReach()).withNametag("Golden Goblin").alive().nearest();
+            if (g.isEmpty() && attackGoblins.isEnabled()) {
                 g = EntityScanner.query().within(Raycast.blockReach()).withNametag("Diamond Goblin").alive().nearest();
             }
             if (g.isEmpty()) {
@@ -817,6 +829,12 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
             RotationManager.request(this, RotationTarget.entity(goblin), RotationManager.PRIORITY_AIM, 20f);
         }
         state = State.GOBLIN;
+        var tag = hitsBack ? FightBack.tag(goblin) : null;
+        if (tag != null && CommissionMacroBase.needsMiningTool(tag.name())) {
+            InputManager.selectHotbar(toolSlot);
+        } else if (hitsBack) {
+            weapons.hold(); // none: with the mining tool in hand
+        }
         if (Raycast.isLookingAt(goblin) && timer % 4 == 0) {
             InputManager.leftClick(this);
         }
@@ -851,16 +869,19 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     }
 
     private void placeDeployable() {
-        int slot = MiningCommon.hotbarSlot("Will-o'-wisp");
-        if (slot < 0) {
-            slot = MiningCommon.hotbarSlot("Glacite Lantern");
+        for (String name : DEPLOYABLES) {
+            int slot = MiningCommon.hotbarSlot(name);
+            if (slot >= 0) {
+                ability.swapThenClick(slot, toolSlot);
+                return;
+            }
         }
-        if (slot < 0) {
-            say("§ePlace Deployable is on, but there is no Will-o'-wisp or Glacite Lantern on your hotbar.");
-            return;
-        }
-        ability.swapThenClick(slot, toolSlot);
+        say("§ePlace Deployable is on, but there is no mining lantern or Will-o'-wisp on your hotbar.");
     }
+
+    /** What helps with mining when put down, best first. */
+    static final List<String> DEPLOYABLES = List.of("Will-o'-wisp", "Glacite Lantern", "Titanium Lantern", "Mithril Lantern",
+            "Golemheart Lantern");
 
     // ------------------------------------------------------------------ HUD
 

@@ -35,7 +35,53 @@ final class TravelClock {
     /** Ticks a step up takes. */
     static final double STEP = 1;
 
+    /**
+     * What turning right round costs beyond its time when plans are compared, in ticks: a player goes round by another way
+     * rather than fly back over where they came from, and a plan that does looks lost.
+     */
+    static final double TURN_BACK = 24;
+    /** Up to this many degrees a change of direction is just a bend. */
+    static final double TURN_FREE = 75;
+
     private TravelClock() {
+    }
+
+    /** The price ({@link #TURN_BACK}) of going on along (bx, bz) after coming along (ax, az). */
+    static double turnBack(double ax, double az, double bx, double bz) {
+        double len = Math.hypot(ax, az) * Math.hypot(bx, bz);
+        if (len < 1e-6) {
+            return 0;
+        }
+        double turn = Math.toDegrees(Math.acos(Math.clamp((ax * bx + az * bz) / len, -1.0, 1.0)));
+        return Math.max(0, turn - TURN_FREE) / (180 - TURN_FREE) * TURN_BACK;
+    }
+
+    /** All a plan's {@link #turnBack turning back} at its teleports: on taking off, between hops and on landing. */
+    static double turningBack(List<PathNode> path) {
+        double sum = 0;
+        double[] came = null;
+        boolean landed = false;
+        for (int i = 1; i < path.size(); i++) {
+            PathNode a = path.get(i - 1);
+            PathNode b = path.get(i);
+            if (b.move() == PathNode.Move.FLIGHT) {
+                for (PathNode.Hop h : b.via()) {
+                    double[] look = Transmission.dir(h.yaw(), 0);
+                    sum += came == null ? 0 : turnBack(came[0], came[2], look[0], look[2]);
+                    came = look;
+                }
+                landed = true;
+                continue;
+            }
+            double[] way = {b.x() - a.x(), 0, b.z() - a.z()};
+            if (way[0] == 0 && way[2] == 0) {
+                continue;
+            }
+            sum += landed && came != null ? turnBack(came[0], came[2], way[0], way[2]) : 0;
+            landed = false;
+            came = way;
+        }
+        return sum;
     }
 
     // What a move takes besides the run over its blocks: from the simulator (stepping, climbing and dropping 1 to 9 blocks at

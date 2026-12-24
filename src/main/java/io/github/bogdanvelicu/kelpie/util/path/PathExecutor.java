@@ -400,7 +400,9 @@ public final class PathExecutor {
     private static final int MAX_LANDING_LOOKS = 50;
     /** Ticks a search waits for the player to come down at most (a fall of 60 blocks takes 40). */
     private static final int MAX_LANDING_TICKS = 80;
-    /** Whether the next search waits for the end of a fall, and for how long searches have waited. */
+    /** The last teleport click of any walk: a new walk waits for what the one before it clicked. */
+    private static final TeleportAnswer ANSWER = new TeleportAnswer();
+    /** Whether the next search waits for the end of a fall or a teleport, and for how long searches have waited. */
     private boolean falling;
     private int landingTicks;
     /** The flight the running {@link #retarget} search goes on from; null when it began where the player stood. */
@@ -577,9 +579,9 @@ public final class PathExecutor {
         Digger.stop(this);
         applyMovement();
         applyTeleports();
-        falling = !Pathfinder.floorKnown() && landingTicks < MAX_LANDING_TICKS;
+        falling = !settled() && landingTicks < MAX_LANDING_TICKS;
         if (falling) {
-            search = null; // no way starts in mid-air: look from where the fall ends
+            search = null; // no way starts in mid-air or before a teleport: look from where the player ends up
             return;
         }
         // Islands with a navigation graph plan long routes on it; elsewhere (or off the graph) the block search runs.
@@ -588,13 +590,26 @@ public final class PathExecutor {
         search = viaGraph != null ? viaGraph : Pathfinder.findAsync(start, goal, settings);
     }
 
+    /** Whether the player is where a way can start: not in mid-air, and no teleport is about to move them. */
+    private static boolean settled() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return Pathfinder.floorKnown() && (p == null || !ANSWER.due(p.position(), Clock.now()));
+    }
+
+    /** Takes back a teleport click that has not gone out yet. */
+    private void dropClick() {
+        if (InputManager.dropItemUses(this)) {
+            ANSWER.dropped();
+        }
+    }
+
     /** A planned re-plan (mana ran out or came back): not a failure, so it does not count toward maxRepaths. */
     private void replan(String why) {
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "re-plan: " + why);
         if (attempt != null) {
             attempt.count("replan");
         }
-        InputManager.dropItemUses(this);
+        dropClick();
         replans++;
         startSearch();
     }
@@ -610,7 +625,7 @@ public final class PathExecutor {
             return;
         }
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "re-path #" + repaths + ": " + why);
-        InputManager.dropItemUses(this); // a teleport queued for the old route must not fly off the new one
+        dropClick(); // a teleport queued for the old route must not fly off the new one
         startSearch();
     }
 
@@ -643,7 +658,7 @@ public final class PathExecutor {
             }
             if (falling) {
                 landingTicks++;
-                if (Pathfinder.floorKnown() || landingTicks >= MAX_LANDING_TICKS) {
+                if (settled() || landingTicks >= MAX_LANDING_TICKS) {
                     startSearch();
                 }
                 publish();
@@ -952,14 +967,28 @@ public final class PathExecutor {
         return (int) Math.ceil(angle / FLICK_TURN) + 1;
     }
 
-    /** Where an airborne player with no keys held is {@code ticks} ticks from now (vanilla air physics, no blocks). */
-    static Vec3 predict(LocalPlayer p, int ticks) {
-        Vec3 v = p.getDeltaMovement();
-        double x = p.getX(), y = p.getY(), z = p.getZ(), vx = v.x, vy = v.y, vz = v.z;
+    private static Vec3 predict(LocalPlayer p, int ticks) {
+        return predict(p.level(), p.position(), p.getDeltaMovement(), ticks);
+    }
+
+    /**
+     * Where an airborne player with no keys held is {@code ticks} ticks from now: vanilla air physics, down to the floor.
+     * Without the floor a click was judged from inside a roof just landed on, where only the way back up is open.
+     */
+    static Vec3 predict(net.minecraft.world.level.BlockGetter level, Vec3 from, Vec3 v, int ticks) {
+        double x = from.x, y = from.y, z = from.z, vx = v.x, vy = v.y, vz = v.z;
         for (int i = 0; i < ticks; i++) {
             x += vx;
-            y += vy;
             z += vz;
+            for (int by = (int) Math.floor(y - 1e-4); by >= Math.floor(y + vy); by--) {
+                BlockPos b = BlockPos.containing(x, by, z);
+                var shape = level.getBlockState(b).getCollisionShape(level, b);
+                double top = shape.isEmpty() ? Double.NEGATIVE_INFINITY : by + shape.max(Direction.Axis.Y);
+                if (top <= y + 1e-4 && top >= y + vy) {
+                    return new Vec3(x, top, z);
+                }
+            }
+            y += vy;
             vx *= 0.91;
             vz *= 0.91;
             vy = (vy - 0.08) * 0.98;
@@ -1104,6 +1133,7 @@ public final class PathExecutor {
         flightRefused = 0;
         flightAimTicks = 0;
         flightNoClick = 0;
+        flightLineUp = 0;
         flightAim = null;
     }
 
@@ -1200,6 +1230,9 @@ public final class PathExecutor {
             return;
         }
         flightNoClick = 0;
+        if (flightLineUp > 0) {
+            releaseMovement();
+        }
         boolean falling = airborne && p.getDeltaMovement().y < -FALLING_SPEED;
         boolean flick = airborne && (falling || Math.abs(Rotation.wrap(c.yaw() - p.getYRot())) > FLICK_ANGLE);
         // On the ground the turn before the take-off costs as much as in the air: quicker than a nudge between clicks.
@@ -1228,6 +1261,7 @@ public final class PathExecutor {
         }
         BONUS.click(ticks, stats(p).speed());
         InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
+        ANSWER.clicked(pos, p.onGround() ? 0 : p.getDeltaMovement().y, Clock.now());
         flightLastLook = look;
         flightClickTick = ticks;
         flightClickPos = pos;
@@ -1280,9 +1314,38 @@ public final class PathExecutor {
             InputManager.click(this, InputKey.JUMP);
             return;
         }
+        if (lineUp(p)) {
+            return;
+        }
         if (++flightNoClick > 3) {
             failFlight("no click from here gets on");
         }
+    }
+
+    /** Ticks spent stepping onto the launch spot, and how long that may take. */
+    private int flightLineUp;
+    private static final int LINE_UP_TICKS = 20;
+
+    /**
+     * Before the first click: steps onto the middle of the launch spot the clicks were planned from. A steep one out of a
+     * pit does not go from half a block beside it, and planning again from there gave the same plan each time.
+     */
+    private boolean lineUp(LocalPlayer p) {
+        Vec3 spot = path.get(index - 1).center();
+        double off = Math.hypot(spot.x - p.getX(), spot.z - p.getZ());
+        if (flightClicks > 0 || off < 0.15 || off > 1.5 || flightLineUp >= LINE_UP_TICKS) {
+            releaseMovement();
+            return false;
+        }
+        flightLineUp++;
+        BlockPos feet = p.blockPosition();
+        WalkSteer.Step step = walk.stats(stats(p)).steer(body(p), p.level(),
+                List.of(new PathNode(feet.getX(), feet.getY(), feet.getZ(), PathNode.Move.START), path.get(index - 1)), 1, false);
+        InputManager.set(this, InputKey.FORWARD, step.forward());
+        InputManager.set(this, InputKey.BACK, step.back());
+        InputManager.set(this, InputKey.LEFT, step.left());
+        InputManager.set(this, InputKey.RIGHT, step.right());
+        return true;
     }
 
     /**
@@ -1399,6 +1462,7 @@ public final class PathExecutor {
             }
         }
         InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
+        ANSWER.clicked(p.position(), 0, Clock.now());
         clickedAt = hopTicks;
         teleportClicks++;
         if (!ether) {
@@ -1665,6 +1729,7 @@ public final class PathExecutor {
             mend.cancel(false);
             mend = null;
         }
+        dropClick();
         InputManager.releaseAll(this);
         RotationManager.cancelAll(this);
         if (restoreSlot >= 0) {

@@ -341,8 +341,8 @@ public final class InputManager {
     }
 
     /** Drops {@code owner}'s item uses queued by {@link #useItemInAir} that have not gone out yet. */
-    public static void dropItemUses(Object owner) {
-        PENDING_AIR.removeIf(o -> o == owner);
+    public static boolean dropItemUses(Object owner) {
+        return PENDING_AIR.removeIf(o -> o == owner);
     }
 
     /** Owners of the item uses queued for the next tick; {@link #releaseAll} drops an owner's (a cancelled route). */

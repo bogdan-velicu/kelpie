@@ -43,6 +43,7 @@ public class MiningGameTest implements FabricClientGameTest {
                 pureLogic();
                 miningMacro(context, world);
                 dwarvenCommissions(context, world);
+                titaniumNobodyGetsTo(context, world);
                 raffle(context, world);
                 commissionAreas(context);
                 miningHeat(context);
@@ -247,6 +248,20 @@ public class MiningGameTest implements FabricClientGameTest {
         SolversGameTest.set(m, "Warp When Cold", false);
         log("cold ok");
 
+        // ---- Deployable: a lantern on the hotbar is put down at the start, then the tool is back in hand.
+        SolversGameTest.set(m, "Place Deployable", true);
+        s.runCommand("item replace entity @p hotbar.7 with minecraft:lantern[custom_name=\"Titanium Lantern\"]");
+        world.getConnection().waitForClientboundPackets();
+        enable(context, m, true);
+        check(waitFor(context, () -> net.minecraft.client.Minecraft.getInstance().player.getInventory().getSelectedSlot() == 7, 40),
+                "the Titanium Lantern was not taken in hand");
+        check(waitFor(context, () -> net.minecraft.client.Minecraft.getInstance().player.getInventory().getSelectedSlot() != 7, 40),
+                "the lantern stayed in hand");
+        enable(context, m, false);
+        SolversGameTest.set(m, "Place Deployable", false);
+        s.runCommand("item replace entity @p hotbar.7 with minecraft:air");
+        log("deployable ok");
+
         // ---- Goblins: a "Golden Goblin" in reach is hit.
         SolversGameTest.set(m, "Attack Rare Goblins", true);
         s.runCommand("summon minecraft:pig " + (bx + 2.5) + " " + FEET + " " + (bz + 1.5) + " {NoAI:1b,Tags:[\"gob\"]}");
@@ -270,6 +285,20 @@ public class MiningGameTest implements FabricClientGameTest {
         s.runCommand("kill @e[type=minecraft:armor_stand]");
         SolversGameTest.set(m, "Attack Rare Goblins", false);
         log("goblin ok");
+    }
+
+    private static float foeHealth(ClientGameTestContext context) {
+        return context.computeOnClient(mc -> foeHealth());
+    }
+
+    /** Health of the pig in the world; 0 without one. */
+    private static float foeHealth() {
+        for (var e : net.minecraft.client.Minecraft.getInstance().level.entitiesForRendering()) {
+            if (e instanceof net.minecraft.world.entity.animal.pig.Pig pig) {
+                return pig.getHealth();
+            }
+        }
+        return 0;
     }
 
     // ------------------------------------------------------------------------------------ commissions
@@ -522,6 +551,38 @@ public class MiningGameTest implements FabricClientGameTest {
         });
     }
 
+    /** Titanium seen only from a ledge there is no way up to: it goes on mining here while it looks for a way, and after. */
+    private static void titaniumNobodyGetsTo(ClientGameTestContext context, TestSingleplayerContext world) {
+        int[] b = base(context);
+        int bx = b[0] + 90;
+        int bz = b[1] + 80;
+        pad(context, world, bx, bz);
+        world.getServer().runCommand("clear @p");
+        var m = (io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro) SolversGameTest.module("Dwarven Commissions Macro");
+        giveCommissionKit(world);
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1));
+        setblock(world, new BlockPos(bx + 3, FEET + 8, bz), "polished_diorite");
+        setblock(world, new BlockPos(bx + 3, FEET + 9, bz), "bedrock");
+        setblock(world, new BlockPos(bx + 3, FEET + 8, bz + 1), "polished_diorite"); // one alone this far off is left
+        for (int x = 5; x <= 6; x++) {
+            setblock(world, new BlockPos(bx + x, FEET + 6, bz), "stone");
+        }
+        for (int[] at : new int[][] {{2, 0, 1}, {-2, 1, 1}, {0, 0, 3}, {-2, 0, -1}, {2, 1, -1}, {0, 1, -3}}) {
+            setblock(world, new BlockPos(bx + at[0], FEET + at[1], bz + at[2]), "light_blue_wool");
+        }
+        tp(context, world, bx + 0.5, FEET, bz + 0.5, 0, 0);
+        tab("Commissions:", " Titanium Miner: 5%", " Mithril Miner: 10%");
+        int before = context.computeOnClient(mc -> m.blocksMined());
+        enable(context, m, true);
+        check(waitFor(context, () -> m.blocksMined() >= 4, 400), "stopped mining for titanium nobody gets to, mined "
+                + context.computeOnClient(mc -> m.blocksMined()) + " (before " + before + "), " + context.computeOnClient(mc -> m.state()));
+        check(waitFor(context, () -> io.github.bogdanvelicu.kelpie.util.client.DebugLog.recent(400).stream().anyMatch(l -> l.contains("no way to any of")), 200),
+                "never looked for a way to the titanium");
+        enable(context, m, false);
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1)); // a later test replaces what is in hand
+        log("titanium nobody gets to ok");
+    }
+
     private static void dwarvenCommissions(ClientGameTestContext context, TestSingleplayerContext world) {
         int[] b = base(context);
         int bx = b[0] + 90;
@@ -555,6 +616,29 @@ public class MiningGameTest implements FabricClientGameTest {
         context.takeScreenshot("mining_04_dwarven");
         check(m.currentCommission().equals("Mithril Miner"), "dwarven commission " + m.currentCommission());
         check(!air(context, titanium), "mithril commission mined titanium");
+
+        // A mob that hits the player while they mine is hit back, though no commission is about it; then mining goes on.
+        BlockPos more = new BlockPos(bx - 2, FEET, bz - 1);
+        s.runCommand("difficulty easy"); // on peaceful nothing a mob does hurts
+        s.runCommand("summon minecraft:pig " + (bx + 2.0) + " " + FEET + " " + (bz + 0.5) + " {NoAI:1b,Rotation:[90f,0f],Tags:[\"foe\"]}");
+        s.runCommand("summon minecraft:armor_stand " + (bx + 2.0) + " " + (FEET + 2.1) + " " + (bz + 0.5)
+                + " {Invisible:1b,Marker:1b,NoGravity:1b,CustomNameVisible:1b,Tags:[\"foe\"],CustomName:\"[Lv135] Star Sentry 10/10❤\"}");
+        world.getConnection().waitForClientboundPackets();
+        context.waitTicks(20);
+        float full = foeHealth(context);
+        check(full > 0, "no mob to hit back at");
+        context.waitTicks(20);
+        check(foeHealth(context) == full, "a mob that did nothing was hit");
+        s.runCommand("damage @p 2 minecraft:mob_attack by @e[type=minecraft:pig,limit=1]");
+        check(waitFor(context, () -> foeHealth() < full, 100), "the mob that hits the player was not hit back, state "
+                + context.computeOnClient(mc -> m.state()) + " " + m.lastMessage);
+        s.runCommand("kill @e[tag=foe]");
+        s.runCommand("difficulty peaceful");
+        int mined = context.computeOnClient(mc -> m.blocksMined());
+        setblock(world, more, "light_blue_wool");
+        check(waitFor(context, () -> m.blocksMined() > mined, 300), "did not go on mining after hitting back, state "
+                + context.computeOnClient(mc -> m.state()));
+        log("hit back ok");
 
         // As seen live: a player-model body (version-2 UUID) named "Goblin " under
         // a "[Lv23] Goblin 800/800❤" stand. A real player (version-4 UUID) under a Goblin tag is never hunted.
