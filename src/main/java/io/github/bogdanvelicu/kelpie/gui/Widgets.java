@@ -594,7 +594,23 @@ public final class Widgets {
                         ey += ih;
                     }
                     TextField add = ui.host.listInput(key, sl);
-                    textField(ui, add, x + pad, ey + 1, w - 2 * pad, rowH - 1, "+ add, Enter", "listadd:" + id + "/" + s.getName());
+                    int ph = rowH - 1;
+                    textField(ui, add, x + pad, ey + 1, w - 2 * pad - ph - 2, ph, "add…", "listadd:" + id + "/" + s.getName());
+                    int px = x + w - pad - ph;
+                    boolean ready = !add.text().isBlank();
+                    float pp = ui.hoverAnim(List.of("listplus", key), ui.hovered(px, ey + 1, ph, ph));
+                    ui.round(px, ey + 1, ph, ph, t.cornerRadius, ready ? accent : ui.col(ThemeColor.PANEL));
+                    ui.roundOutline(px, ey + 1, ph, ph, t.cornerRadius,
+                            ColorUtil.lerp(ready ? accent : ui.col(ThemeColor.OUTLINE), accent, pp));
+                    int plus = ready ? ui.onColor(accent) : ColorUtil.lerp(muted, accent, pp);
+                    int arm = 5, mx0 = px + (ph - arm) / 2, my0 = ey + 1 + (ph - arm) / 2;
+                    ui.rect(mx0, my0 + arm / 2, arm, 1, plus);
+                    ui.rect(mx0 + arm / 2, my0, 1, arm, plus);
+                    ui.hit(px, ey + 1, ph, ph, "listplus:" + id + "/" + s.getName(), (btn, mx, my) -> {
+                        add.submit();
+                        ui.host.focus(add);
+                        return true;
+                    });
                 }
             } else if (s instanceof StringSetting text) {
                 int fw = w / 2;

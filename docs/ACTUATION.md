@@ -17,8 +17,9 @@ and dependency rules are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 - No staff or nick detection, no reactions to server checks (teleport or rotation), no packet spoofing:
   the framework presses the player's own keys and turns the player's own view.
-- Delays in this framework are fixed. Module aim is eased the same way every time; only the camera on a
-  walk varies from walk to walk (`HumanLook`, seeded; `humanize(false)` makes it face the path exactly).
+- Delays in this framework are fixed. Module aim is eased the same way every time, except for the camera on a
+  walk, which varies from walk to walk (`HumanLook`, seeded; `humanize(false)` makes it face the path exactly), and the
+  Voidgloom Macro's (`HumanAim`, with reaction times in `Reactions`).
 - Never call raw window input (GLFW on 26.2, SDL on 26.4). Go through `InputManager`.
 - Keybinds default to unbound (`InputConstants.UNKNOWN.getValue()`).
 
