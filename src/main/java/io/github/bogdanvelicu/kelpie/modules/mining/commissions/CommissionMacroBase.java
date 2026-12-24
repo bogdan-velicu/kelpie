@@ -934,6 +934,9 @@ public abstract class CommissionMacroBase extends Module {
      * (within {@value #TITANIUM_SEEK} blocks, in the task's area, see {@link #veinTitanium}). True when a walk started.
      */
     private boolean seekTitanium(LocalPlayer p) {
+        if (titaniumWay != null) {
+            return titaniumWay.isDone() && walkToTitanium(p);
+        }
         if (titaniumScan == null || (++titaniumChecks % 20) != 0) {
             return false;
         }
@@ -962,10 +965,11 @@ public abstract class CommissionMacroBase extends Module {
         if (found.isEmpty()) {
             return false;
         }
-        BlockPos spot = sightSpot(level, found, p.position(), reach(), badStands);
-        if (spot == null) {
+        List<BlockPos> spots = sightSpots(level, found, p.position(), reach(), badStands);
+        if (spots.isEmpty()) {
             return false;
         }
+        BlockPos spot = spots.getFirst();
         if (spot.closerToCenterThan(p.position().add(0, 0.5, 0), 0.6)) {
             badStands.add(spot); // there already, and none can be aimed at: another one next time
             return false;
@@ -975,13 +979,54 @@ public abstract class CommissionMacroBase extends Module {
         if (inSight(level, found, eye, reach()) < 2 && spot.distToCenterSqr(p.position()) > LONE_TITANIUM * LONE_TITANIUM) {
             return false;
         }
+        titaniumAt = found.getFirst();
+        if (spot.distToCenterSqr(p.position()) > 24 * 24) {
+            standAt(spot, travel());
+            return true;
+        }
+        // Mining goes on while the way is looked for: a spot nobody can get to takes seconds to find out about, and
+        // standing still for each of them in turn was most of the time at a vein.
+        titaniumSpots = spots.subList(0, Math.min(STAND_CHOICES, spots.size()));
+        BlockPos start = io.github.bogdanvelicu.kelpie.util.path.Pathfinder.playerStart();
+        titaniumWay = start == null ? null : io.github.bogdanvelicu.kelpie.util.path.Pathfinder.findAsync(start,
+                Goal.oneOf(titaniumSpots), new PathSettings().allowPartial(false));
+        return false;
+    }
+
+    /** The search for a way to one of {@link #titaniumSpots}, from which {@link #titaniumAt} can be mined; null when none runs. */
+    private java.util.concurrent.CompletableFuture<io.github.bogdanvelicu.kelpie.util.path.PathResult> titaniumWay;
+    private List<BlockPos> titaniumSpots = List.of();
+    private BlockPos titaniumAt;
+
+    /** The search is done: walks to the spot it reached, or leaves all of them out from now on. True when a walk started. */
+    private boolean walkToTitanium(LocalPlayer p) {
+        var way = titaniumWay.getNow(null);
+        titaniumWay = null;
+        if (way == null || way.status() != io.github.bogdanvelicu.kelpie.util.path.PathResult.Status.FOUND) {
+            badStands.addAll(titaniumSpots);
+            DebugLog.log("commissions", "titanium at " + titaniumAt.toShortString() + ": no way to any of "
+                    + titaniumSpots.size() + " spots");
+            return false;
+        }
+        if (!MiningBlocks.TITANIUM.matches(p.level().getBlockState(titaniumAt))) {
+            return false; // gone meanwhile
+        }
+        standAt(way.last().pos(), new PathSettings().allowPartial(false));
+        return true;
+    }
+
+    private void standAt(BlockPos spot, PathSettings how) {
         standTarget = spot;
         standChoices = new ArrayList<>(List.of(spot));
-        boolean far = spot.distToCenterSqr(p.position()) > 24 * 24;
-        walker = PathExecutor.walkTo(this, Goal.block(spot), far ? travel() : new PathSettings().allowPartial(false))
-                .arriveTolerance(0.4);
-        DebugLog.log("commissions", "titanium at " + found.get(0).toShortString() + ": standing at " + spot.toShortString());
-        return true;
+        walker = PathExecutor.walkTo(this, Goal.block(spot), how).arriveTolerance(0.4);
+        DebugLog.log("commissions", "titanium at " + titaniumAt.toShortString() + ": standing at " + spot.toShortString());
+    }
+
+    private void dropTitaniumWay() {
+        if (titaniumWay != null) {
+            titaniumWay.cancel(true);
+            titaniumWay = null;
+        }
     }
 
     /**
@@ -1032,6 +1077,7 @@ public abstract class CommissionMacroBase extends Module {
     }
 
     private void closeScans() {
+        dropTitaniumWay();
         if (veinScan != null) {
             veinScan.close();
             veinScan = null;
@@ -1205,6 +1251,7 @@ public abstract class CommissionMacroBase extends Module {
             goblinHome = p.blockPosition();
         }
         miner.stop();
+        dropTitaniumWay(); // it began where the player is about to leave
         if (walker != null) {
             walker.cancel(); // a walk to the next stand spot; mining picks one again on the way back
             walker = null;
@@ -1246,11 +1293,16 @@ public abstract class CommissionMacroBase extends Module {
         cancelChase();
     }
 
+    /** Not about to run off past the leash: one let go of there was taken up again the next tick, over and over. */
+    private boolean nearHome(Entity e) {
+        return goblinHome == null || e.blockPosition().closerThan(goblinHome, GOBLIN_LEASH - 6);
+    }
+
     private Optional<Entity> findGoblin(LocalPlayer p) {
         if (sentryWanted) {
             // Star Sentry Puncher open: one met on the way is punched now (there may be no other chance).
             Optional<Entity> s = EntityScanner.query().within(GOBLIN_SEEK)
-                    .where(e -> EntityUtil.isMob(e) && isSentry(e) && Math.abs(e.getY() - p.getY()) < 6
+                    .where(e -> EntityUtil.isMob(e) && nearHome(e) && isSentry(e) && Math.abs(e.getY() - p.getY()) < 6
                             && !skippedGoblins.contains(e.getId()))
                     .alive().nearest();
             if (s.isPresent()) {
@@ -1262,7 +1314,7 @@ public abstract class CommissionMacroBase extends Module {
         }
         for (String name : List.of("Golden Goblin", "Diamond Goblin")) {
             Optional<Entity> g = EntityScanner.query().within(GOBLIN_SEEK).withNametag(name).alive()
-                    .where(e -> Math.abs(e.getY() - p.getY()) < 6 && !skippedGoblins.contains(e.getId())).nearest();
+                    .where(e -> EntityUtil.isMob(e) && nearHome(e) && Math.abs(e.getY() - p.getY()) < 6 && !skippedGoblins.contains(e.getId())).nearest();
             if (g.isPresent()) {
                 return g;
             }
@@ -1544,26 +1596,27 @@ public abstract class CommissionMacroBase extends Module {
     }
 
     /**
-     * The {@link #standSpot} from which the most {@code blocks} can be aimed at, not just reached: a block a few steps off
-     * may have its open sides turned away from the player. Null when none can be from anywhere.
+     * The {@link #standSpots} from which {@code blocks} can be aimed at, not just reached, the ones with most of them first:
+     * a block a few steps off may have its open sides turned away from the player.
      */
-    static BlockPos sightSpot(net.minecraft.world.level.BlockGetter level, List<BlockPos> blocks, net.minecraft.world.phys.Vec3 from,
+    static List<BlockPos> sightSpots(net.minecraft.world.level.BlockGetter level, List<BlockPos> blocks, net.minecraft.world.phys.Vec3 from,
                               double reach, Set<BlockPos> exclude) {
-        BlockPos best = null;
-        double bestScore = 0;
+        Map<BlockPos, Double> scores = new HashMap<>();
+        int looked = 0;
         for (Map.Entry<BlockPos, Double> e : standSpots(level, blocks, b -> 1, from, reach, exclude, 0)) {
-            if (e.getValue() <= bestScore) {
-                break; // no more can be seen than reached
+            if (scores.size() >= 4 * STAND_CHOICES || ++looked > 400) {
+                break; // most in reach first: enough to choose from
             }
             net.minecraft.world.phys.Vec3 feet = net.minecraft.world.phys.Vec3.atBottomCenterOf(e.getKey());
             int seen = inSight(level, blocks, feet.add(0, 1.62, 0), reach);
             double score = seen - 0.04 * feet.distanceTo(from);
-            if (seen > 0 && score > bestScore) {
-                best = e.getKey();
-                bestScore = score;
+            if (seen > 0) {
+                scores.put(e.getKey(), score);
             }
         }
-        return best;
+        List<BlockPos> out = new ArrayList<>(scores.keySet());
+        out.sort(java.util.Comparator.comparingDouble(b -> -scores.get(b)));
+        return out;
     }
 
     /** How many of {@code blocks} the crosshair can get to from {@code eye}. */

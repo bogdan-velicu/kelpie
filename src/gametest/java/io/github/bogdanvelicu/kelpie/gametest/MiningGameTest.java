@@ -43,6 +43,7 @@ public class MiningGameTest implements FabricClientGameTest {
                 pureLogic();
                 miningMacro(context, world);
                 dwarvenCommissions(context, world);
+                titaniumNobodyGetsTo(context, world);
                 raffle(context, world);
                 commissionAreas(context);
                 miningHeat(context);
@@ -548,6 +549,38 @@ public class MiningGameTest implements FabricClientGameTest {
             check(io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionMacroBase.pickobulusSpot(
                     blocks, cur, 4, b -> b.getX() < 4) == null, "Pickobulus aimed at a block it can't see");
         });
+    }
+
+    /** Titanium seen only from a ledge there is no way up to: it goes on mining here while it looks for a way, and after. */
+    private static void titaniumNobodyGetsTo(ClientGameTestContext context, TestSingleplayerContext world) {
+        int[] b = base(context);
+        int bx = b[0] + 90;
+        int bz = b[1] + 80;
+        pad(context, world, bx, bz);
+        world.getServer().runCommand("clear @p");
+        var m = (io.github.bogdanvelicu.kelpie.modules.mining.commissions.DwarvenCommissionsMacro) SolversGameTest.module("Dwarven Commissions Macro");
+        giveCommissionKit(world);
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1));
+        setblock(world, new BlockPos(bx + 3, FEET + 8, bz), "polished_diorite");
+        setblock(world, new BlockPos(bx + 3, FEET + 9, bz), "bedrock");
+        setblock(world, new BlockPos(bx + 3, FEET + 8, bz + 1), "polished_diorite"); // one alone this far off is left
+        for (int x = 5; x <= 6; x++) {
+            setblock(world, new BlockPos(bx + x, FEET + 6, bz), "stone");
+        }
+        for (int[] at : new int[][] {{2, 0, 1}, {-2, 1, 1}, {0, 0, 3}, {-2, 0, -1}, {2, 1, -1}, {0, 1, -3}}) {
+            setblock(world, new BlockPos(bx + at[0], FEET + at[1], bz + at[2]), "light_blue_wool");
+        }
+        tp(context, world, bx + 0.5, FEET, bz + 0.5, 0, 0);
+        tab("Commissions:", " Titanium Miner: 5%", " Mithril Miner: 10%");
+        int before = context.computeOnClient(mc -> m.blocksMined());
+        enable(context, m, true);
+        check(waitFor(context, () -> m.blocksMined() >= 4, 400), "stopped mining for titanium nobody gets to, mined "
+                + context.computeOnClient(mc -> m.blocksMined()) + " (before " + before + "), " + context.computeOnClient(mc -> m.state()));
+        check(waitFor(context, () -> io.github.bogdanvelicu.kelpie.util.client.DebugLog.recent(400).stream().anyMatch(l -> l.contains("no way to any of")), 200),
+                "never looked for a way to the titanium");
+        enable(context, m, false);
+        context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1)); // a later test replaces what is in hand
+        log("titanium nobody gets to ok");
     }
 
     private static void dwarvenCommissions(ClientGameTestContext context, TestSingleplayerContext world) {
