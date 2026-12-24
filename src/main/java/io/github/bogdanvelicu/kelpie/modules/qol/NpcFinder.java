@@ -6,7 +6,6 @@ import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
-import io.github.bogdanvelicu.kelpie.setting.NumberSetting;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.util.event.WorldListener;
@@ -61,7 +60,8 @@ public class NpcFinder extends Module {
     /** Matches listed at most. */
     private static final int MAX_LISTED = 10;
 
-    private final NumberSetting timeout = number("Give Up After", "Stop walking after this many seconds without getting anywhere. The marker stays.", 10, 3, 60, 1);
+    /** Stops walking after this many seconds without getting anywhere; the marker stays. */
+    private static final int GIVE_UP = 10;
     private final BooleanSetting tracer = bool("Tracer", "Draw a line from the crosshair to the NPC.", true);
 
     private List<NpcDirectory.Entry> lastMatches = List.of();
@@ -167,8 +167,8 @@ public class NpcFinder extends Module {
         if (walk != null) {
             walk.tick();
         }
-        if (walk != null && walk.idleMs() > timeout.getDouble() * 1000) {
-            noWay("no headway for " + timeout.getInt() + " s");
+        if (walk != null && walk.idleMs() > GIVE_UP * 1000L) {
+            noWay("no headway for " + GIVE_UP + " s");
         }
     }
 

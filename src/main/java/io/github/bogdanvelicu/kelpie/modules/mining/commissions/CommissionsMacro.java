@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.modules.mining.commissions;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.util.path.PathSettings;
 import io.github.bogdanvelicu.kelpie.modules.common.TravelMode;
 import io.github.bogdanvelicu.kelpie.module.Category;
@@ -40,9 +41,6 @@ public class CommissionsMacro extends Module {
     private final BooleanSetting usePickaxeAbility = bool("Use Pickaxe Ability",
             "Use your pickaxe ability each time it is ready while mining for a commission.", true);
 
-    private final NumberSetting pickobulusMinOre = number("Pickobulus Min Ore",
-            "Throw Pickobulus only with this much ore within 6 blocks.", 30, 5, 64, 1)
-            .visibleWhen(usePickaxeAbility::isEnabled);
 
     private final ModeSetting travelMode = mode("Travel Mode",
             "How the macro travels between spots. Walk: on foot. AOTV: Direct: clicks Instant Transmission straight "
@@ -51,9 +49,7 @@ public class CommissionsMacro extends Module {
                     + "along it. AOTV: Aerial (planned flights): the older planner, flying the route's planned chains.",
             new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND, TravelMode.AERIAL}, 1);
 
-    private final NumberSetting manaReserve = number("Mana Reserve",
-            "Mana a teleport must leave behind; below it the macro walks.", 0, 0, 2000, 10)
-            .visibleWhen(() -> TravelMode.teleports(travelMode.getSelected()));
+    private final NumberSetting manaReserve = shared(SharedSettings.MANA_RESERVE);
 
     private final BooleanSetting showStatsHud = bool("Show Stats HUD", "List your commissions and their progress while no macro runs.", true);
 
@@ -80,10 +76,6 @@ public class CommissionsMacro extends Module {
 
     public boolean usePickaxeAbility() {
         return usePickaxeAbility.isEnabled();
-    }
-
-    public int pickobulusMinOre() {
-        return pickobulusMinOre.getInt();
     }
 
     /** The movement rules of the chosen Travel Mode. */

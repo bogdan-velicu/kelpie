@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.modules.mining;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
@@ -43,9 +44,9 @@ public class NucleusRoute extends Module {
                     + "the rest. AOTV: Ground Route: walks, and teleports along the way where that is shorter. Teleporting "
                     + "needs an Aspect of the End or Void on your hotbar.",
             new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND}, 1);
-    private final NumberSetting manaReserve = number("Mana Reserve", "Mana a teleport must leave behind; below it you walk.",
-            0, 0, 2000, 10).visibleWhen(() -> TravelMode.teleports(travelMode.getSelected()));
-    private final NumberSetting timeout = number("Give Up After", "Stop after this many seconds without getting anywhere.", 15, 10, 60, 1);
+    private final NumberSetting manaReserve = shared(SharedSettings.MANA_RESERVE);
+    /** Gives up after this many seconds without getting anywhere. */
+    private static final int GIVE_UP = 15;
 
     private FarWalk walk;
     private DigRule rule;
@@ -119,8 +120,8 @@ public class NucleusRoute extends Module {
         }
         Render3D.waypoint(PLATFORMS.hint(), "Crystal Nucleus", COLOR);
         walk.tick();
-        if (walk != null && walk.idleMs() > timeout.getDouble() * 1000) {
-            end("§cCan't get you to the Nucleus: no headway for " + timeout.getInt() + " s.");
+        if (walk != null && walk.idleMs() > GIVE_UP * 1000L) {
+            end("§cCan't get you to the Nucleus: no headway for " + GIVE_UP + " s.");
         }
     }
 

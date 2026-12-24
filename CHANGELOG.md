@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ### Changed
 
+- Fewer settings. Turn Time, Mana Reserve and the experiments' Click Delay have one value for every macro that uses them; the
+  highest of your old ones is kept. Block reach is read from the game, and a Blue Cheese drill on the hotbar is always used for
+  the pickaxe ability. Gone, with a fixed value: Give Up After, Pickobulus Min Ore, Titanium Radius, the commission macro's
+  Movement and Debug Board.
 - Mob Farm keeps walking a round of the places where mobs turn up instead of waiting for one to come back: they appear as
   you come near. It works the round out from the ground around where you start it, tries the ground next to where it finds
   mobs, leaves out what stays empty, and shows the round in the world.

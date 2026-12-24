@@ -1,5 +1,6 @@
 package io.github.bogdanvelicu.kelpie.modules.mining;
 
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.modules.common.ChestPicker;
@@ -22,8 +23,7 @@ public class ChestSolver extends Module {
     private final BooleanSetting aim = bool("Pick Locks", "Turn to each spot for you. Off: only mark them.", true);
     private final BooleanSetting walk = bool("Walk To Chest",
             "Walk around the chest when the lock is out of sight or too far away.", true).visibleWhen(aim::isEnabled);
-    private final NumberSetting turnTime = number("Turn Time", "How long turning to a spot takes: 2 is twice as long, 0.5 half.",
-            1, 0.3, 3, 0.05).visibleWhen(aim::isEnabled);
+    private final NumberSetting turnTime = shared(SharedSettings.TURN_TIME);
 
     private final ChestPicker picker = new ChestPicker(this);
 

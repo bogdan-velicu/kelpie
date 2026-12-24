@@ -113,9 +113,9 @@ public final class PickaxeAbility {
         return swapping;
     }
 
-    /** Uses the ability: from a Blue Cheese drill on the hotbar when asked and present, else with the held tool. */
-    public void use(int toolSlot, boolean blueCheese) {
-        int cheese = blueCheese ? MiningCommon.hotbarSlot("Blue Cheese") : -1;
+    /** Uses the ability: from a Blue Cheese drill when there is one on the hotbar, else with the held tool. */
+    public void use(int toolSlot) {
+        int cheese = MiningCommon.hotbarSlot("Blue Cheese");
         if (cheese >= 0 && cheese != toolSlot) {
             swapThenClick(cheese, toolSlot);
         } else {

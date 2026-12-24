@@ -42,6 +42,11 @@ public abstract class Module {
     }
 
     /** An on/off setting. Settings show in the GUI in declaration order. */
+    /** Adds a setting that other modules have too ({@code SharedSettings}). */
+    protected <S extends Setting<?>> S shared(S setting) {
+        return addSetting(setting);
+    }
+
     protected BooleanSetting bool(String name, String description, boolean defaultValue) {
         return addSetting(new BooleanSetting(name, description, defaultValue));
     }

@@ -113,7 +113,7 @@ public final class ConfigManager {
                 }
             }
             for (Setting<?> s : m.getSettings()) {
-                String value = props.getProperty(key("set", m.getName(), s.getName()));
+                String value = props.getProperty(key("set", s.owner(m.getName()), s.getName()));
                 if (value != null) {
                     s.deserialize(value);
                 }
@@ -168,7 +168,7 @@ public final class ConfigManager {
                 props.setProperty(key("keymods", m.getName()), Integer.toString(KeybindManager.modifiersOf(m)));
             }
             for (Setting<?> s : m.getSettings()) {
-                props.setProperty(key("set", m.getName(), s.getName()), s.serialize());
+                props.setProperty(key("set", s.owner(m.getName()), s.getName()), s.serialize());
             }
         }
         for (Map.Entry<String, String> e : GuiSettings.snapshot().entrySet()) {
@@ -188,14 +188,42 @@ public final class ConfigManager {
      * Version of the saved layout. Every value is saved, defaults included, so a changed default or a reshaped
      * setting reaches existing configs only through a step in {@link #migrate}.
      */
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     static final String VERSION_KEY = "config::version";
 
     /**
      * Brings a config saved by an older version up to {@link #VERSION}: one step per version, on the raw entries, before
-     * they reach the modules. There is only one version so far.
+     * they reach the modules. A config without a version is version 1.
      */
     static void migrate(Properties props) {
+        int from;
+        try {
+            from = Integer.parseInt(props.getProperty(VERSION_KEY, "1").trim());
+        } catch (NumberFormatException e) {
+            from = 1;
+        }
+        if (from < 2) {
+            // One value for every macro in place of one each: the careful end of what was set.
+            merge(props, "Turn Time", "All Macros", "Mining Macro", "Chest Solver");
+            merge(props, "Mana Reserve", "All Macros", "Mining Macro", "Commissions Macro", "Nucleus Route");
+            merge(props, "Click Delay", "All Experiments", "Auto Chronomatron", "Auto Superpairs", "Auto Ultrasequencer");
+        }
+    }
+
+    /** Saves the highest value {@code setting} has in {@code modules} under {@code group}; nothing when none has one. */
+    private static void merge(Properties props, String setting, String group, String... modules) {
+        double most = Double.NEGATIVE_INFINITY;
+        for (String m : modules) {
+            String v = props.getProperty(key("set", m, setting));
+            try {
+                most = v == null ? most : Math.max(most, Double.parseDouble(v.trim()));
+            } catch (NumberFormatException ignored) {
+                // hand-edited garbage: not counted
+            }
+        }
+        if (most > Double.NEGATIVE_INFINITY) {
+            props.setProperty(key("set", group, setting), Double.toString(most));
+        }
     }
 
     private static String key(String... parts) {
