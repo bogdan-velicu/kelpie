@@ -18,14 +18,21 @@ input and aiming layer, and bug reports that can be replayed.
 |:---:|:---:|:---:|
 | <img src="docs/media/clips/mining.webp" alt="The macro mining one block of mithril and titanium after another" width="260"> | <img src="docs/media/clips/travel.webp" alt="The macro crossing the Dwarven Mines with Aspect of the Void teleports" width="260"> | <img src="docs/media/clips/combat.webp" alt="The macro killing Glacite Walkers one after another" width="260"> |
 
+**Voidgloom Macro**
+
+| The last laser phase and the kill |
+|:---:|
+| <img src="docs/media/clips/voidgloom.webp" alt="The macro reaching a beacon, jumping over the lasers of a tier IV Voidgloom Seraph and killing it" width="260"> |
+
 **Auto Experiments**
 
 | Chronomatron | Ultrasequencer | Superpairs |
 |:---:|:---:|:---:|
 | <img src="docs/media/clips/chronomatron.webp" alt="Chronomatron rounds 11 and 12 being repeated" width="260"> | <img src="docs/media/clips/ultrasequencer.webp" alt="Two Ultrasequencer rounds with seven and eight numbers" width="260"> | <img src="docs/media/clips/superpairs.webp" alt="A game of Superpairs from the first tile to the end" width="260"> |
 
-The commission and Ultrasequencer clips run at normal speed. In Chronomatron the part where the game shows the pattern is
-sped up, and all of Superpairs is. The green highlight comes from another mod.
+The commission, Voidgloom and Ultrasequencer clips run at normal speed; the Voidgloom one leaves out a few seconds
+before the kill. In Chronomatron the part where the game shows the pattern is sped up, and all of Superpairs is. The
+green highlight, and the labels and outlines in the Voidgloom clip, come from other mods.
 
 ## What's in it
 
@@ -48,8 +55,9 @@ sped up, and all of Superpairs is. The green highlight comes from another mod.
 | Pass Renewal | Off unless you switch it on. Buys a new 6 hour Crystal Hollows pass for 10,000 coins when yours is about to run out, as clicking the line in chat does: it sends that command for you, once, and only with the coins in your purse. | Unit tests |
 
 The macros walk with the pathfinder, which uses your speed, Jump Boost and Autostep Talisman. The commission macros can
-also teleport with an Aspect of the End or Aspect of the Void on your hotbar; that is the default, and Travel Mode changes it. The Mining Macro
-has a Travel Mode for its routes too, set to Walk until you change it (teleporting there: simulation only).
+also teleport with an Aspect of the End or Aspect of the Void on your hotbar, and so do the Mining Macro's routes and Nucleus
+Route: they run where running is faster and fly where that saves time, across gaps too. Allow Teleporting, one switch for all of
+them, is on by default (the mixed routes: simulation only).
 
 To mine along a route, for example a round of gold or diamond spots:
 
@@ -62,7 +70,10 @@ To mine along a route, for example a round of gold or diamond spots:
 
 | Module | What it does | Checked |
 |---|---|---|
-| Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and keeps walking a round of the places where they appear. The round is learned as it goes, so it works in any Crystal Hollows lobby. | Simulation |
+| Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and keeps walking a round of the places where they appear. The round is learned as it goes, so it works in any Crystal Hollows lobby. | Played |
+| Voidgloom Macro | Plays Voidgloom Seraph quests in the Void Sepulture: kills Endermen until your boss spawns, breaks its hit phases with a shortbow, goes to every beacon, looks at the heads, jumps the lasers, and goes on with the next quest. It finds your weapons, healing items and power orb on the hotbar. Without a quest it calls Maddox and starts one (can be switched off). It stops when a quest fails. [What it goes by](docs/VOIDGLOOM.md). | Played (tier IV) |
+
+Macros that fight use the weapon you hold when you start them, else the one you last fought with. Bows work too.
 
 ### Experimentation Table
 
@@ -134,7 +145,7 @@ Kelpie is not affiliated with Hypixel or Mojang.
 
 ## Roadmap
 
-Next is the Crystal Hollows, then a Voidgloom slayer macro. [ROADMAP.md](ROADMAP.md) has the rest and what 1.0.0 needs.
+Next is the Crystal Hollows. [ROADMAP.md](ROADMAP.md) has the rest and what 1.0.0 needs.
 
 ## Contributing
 

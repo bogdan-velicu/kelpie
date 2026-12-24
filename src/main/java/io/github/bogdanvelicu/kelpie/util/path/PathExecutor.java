@@ -6,6 +6,7 @@ import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.util.input.InputKey;
 import io.github.bogdanvelicu.kelpie.util.input.InputManager;
+import io.github.bogdanvelicu.kelpie.util.hypixel.ManaModel;
 import io.github.bogdanvelicu.kelpie.util.hypixel.ManaTracker;
 import io.github.bogdanvelicu.kelpie.util.render.Render3D;
 import io.github.bogdanvelicu.kelpie.util.rotation.Raycast;
@@ -20,7 +21,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -49,6 +49,11 @@ import java.util.function.Consumer;
  * (default) it also asks the rotation manager — at {@link RotationManager#PRIORITY_PATH}, so any module
  * aim wins — to turn toward the path; turned off, it strafes and leaves the view alone. Jumps for
  * step-ups and gap jumps, swims up in water, and jumps when blocked by a low obstacle.
+ *
+ * <h2>How it teleports</h2>
+ * With {@link PathSettings#teleport} and an Aspect of the End or Void on the hotbar, {@link TravelPlanner} may put flights in
+ * the path. They are clicked where the plan has them ({@link FlightPilot}), never on a stretch planned on foot, but for one
+ * click when its speed bonus was measured to save time ({@link SpeedBonus}).
  *
  * <h2>Recovery and finish</h2>
  * Re-paths (from wherever the player is) when no progress is made for {@link #stuckTicks(int)} ticks,
@@ -127,6 +132,7 @@ public final class PathExecutor {
             return;
         }
         try {
+            recordPace(end);
             if (highLandings > 0) {
                 attempt.count("high_landing", highLandings);
             }
@@ -287,8 +293,10 @@ public final class PathExecutor {
      */
     public void retarget(Goal newGoal) {
         goal = newGoal;
-        BlockPos start = Pathfinder.playerStart();
-        if (state != State.WALKING || direct != Direct.OFF || start == null) {
+        // A flight is over long before or after the search is: the new way starts where it lands.
+        flightOn = state == State.WALKING && airborneFlight() ? path.get(index) : null;
+        BlockPos start = flightOn != null ? flightOn.pos() : Pathfinder.playerStart();
+        if (state != State.WALKING || start == null) {
             if (!isDone()) {
                 startSearch();
             }
@@ -302,6 +310,7 @@ public final class PathExecutor {
             mend = null;
         }
         applyMovement();
+        applyTeleports();
         retargetSearch = Pathfinder.findAsync(start, newGoal, settings);
     }
 
@@ -389,6 +398,13 @@ public final class PathExecutor {
     private int dugHere;
     /** Searches made at the goal in the air (2 ticks apart): a jump takes a second, and then something else is wrong. */
     private static final int MAX_LANDING_LOOKS = 50;
+    /** Ticks a search waits for the player to come down at most (a fall of 60 blocks takes 40). */
+    private static final int MAX_LANDING_TICKS = 80;
+    /** Whether the next search waits for the end of a fall, and for how long searches have waited. */
+    private boolean falling;
+    private int landingTicks;
+    /** The flight the running {@link #retarget} search goes on from; null when it began where the player stood. */
+    private PathNode flightOn;
     private int landingLooks;
 
     private static int jumpBoost() {
@@ -406,10 +422,51 @@ public final class PathExecutor {
         LocalPlayer self = Minecraft.getInstance().player;
         if (self != null) {
             settings.stepHeight(self.maxUpStep());
+            settings.runSpeed(runSpeed(self));
         }
+        settings.runAllowance = TravelPace.runAllowance();
         if (settings.useJumpBoost) {
             settings.applyJumpBoost(jumpBoost());
         }
+    }
+
+    /** Blocks a tick the player makes on open ground now. */
+    private double runSpeed(LocalPlayer p) {
+        return sprintSpeed(p) / (sprint ? 1 : 1.3);
+    }
+
+    /** Blocks a tick {@code p} runs at now. */
+    static double sprintSpeed(LocalPlayer p) {
+        return stats(p).speed() * PathSettings.RUN_PER_SPEED;
+    }
+
+    /** What the plan may use of the teleport item: its range, what a hop costs, and the mana there is and that comes back. */
+    private void applyTeleports() {
+        settings.flight(0, 0);
+        lowMana = false;
+        if (!teleports() || flightFailures >= MAX_FLIGHT_FAILURES) {
+            return;
+        }
+        item = TeleportItem.find();
+        itemCheckedAt = ticks;
+        if (item == null || !item.hasInstant()) {
+            return;
+        }
+        settings.hopTicks = TravelPace.hopTicks();
+        settings.flight(item.instantRange(), hopMana());
+        int spendable = ManaTracker.spendable();
+        if (spendable < 0) {
+            settings.mana(Double.MAX_VALUE, 0, Double.MAX_VALUE); // unknown: every hop is checked anyway
+        } else {
+            double spare = ManaTracker.recentlyEmpty(2_000) ? 0 : spendable - settings.manaReserve;
+            settings.mana(spare, ManaModel.regen() / 20, ManaTracker.max() + ManaTracker.overflow() - settings.manaReserve);
+            lowMana = spare < MANA_BACK_HOPS * hopMana();
+        }
+    }
+
+    /** Mana one hop takes: measured from this player's clicks once there were some, else what the item says. */
+    private double hopMana() {
+        return ManaModel.observed(ManaModel.INSTANT) > 0 ? ManaModel.cost(ManaModel.INSTANT) : item.instantMana();
     }
 
     /** Whether the rest of the path climbs higher than the player can jump since their Jump Boost got weaker. */
@@ -494,6 +551,7 @@ public final class PathExecutor {
         s.verticalMargin = 8;
         s.heuristicWeight = 1;
         s.memory = null; // it is a moment old and may still have the floor
+        s.flight(0, 0);
         mend = Pathfinder.findAsync(Pathfinder.playerStart(), Goal.oneOf(on), s);
     }
 
@@ -501,6 +559,10 @@ public final class PathExecutor {
         if (mend != null) {
             mend.cancel(false);
             mend = null;
+        }
+        if (retargetSearch != null) {
+            retargetSearch.cancel(false); // from where the player no longer goes
+            retargetSearch = null;
         }
         BlockPos start = Pathfinder.playerStart();
         if (start == null) {
@@ -514,22 +576,11 @@ public final class PathExecutor {
         releaseMovement();
         Digger.stop(this);
         applyMovement();
-        if (startDirect(start)) {
+        applyTeleports();
+        falling = !Pathfinder.floorKnown() && landingTicks < MAX_LANDING_TICKS;
+        if (falling) {
+            search = null; // no way starts in mid-air: look from where the fall ends
             return;
-        }
-        if (teleports() && settings.airTravel && !settings.direct && flightFailures < MAX_FLIGHT_FAILURES) {
-            item = TeleportItem.find();
-            itemCheckedAt = ticks;
-            // Plan with flights whenever a few hops are affordable; when mana runs out mid-route the walker re-plans on
-            // foot from there, and takes flights again once mana has come back (see manaBack()).
-            if (item != null && item.hasInstant() && ticks >= manaWaitUntil
-                    && ManaTracker.canAfford(MIN_FLIGHT_HOPS * item.instantMana(), settings.manaReserve)) {
-                settings.flight(item.instantRange(), item.instantMana());
-            } else {
-                settings.flight(0, 0);
-            }
-        } else {
-            settings.flight(0, 0);
         }
         // Islands with a navigation graph plan long routes on it; elsewhere (or off the graph) the block search runs.
         NavGraph graph = settings.useNavGraph ? NavPlanner.forArea(io.github.bogdanvelicu.kelpie.util.hypixel.HypixelUtil.area()) : null;
@@ -544,16 +595,11 @@ public final class PathExecutor {
             attempt.count("replan");
         }
         InputManager.dropItemUses(this);
+        replans++;
         startSearch();
     }
 
     private void repath(String why) {
-        if (direct == Direct.WALK) {
-            // A walk along the line went wrong: click from where the player is, or end direct travel from there.
-            releaseMovement();
-            direct = Direct.CLICK;
-            return;
-        }
         repaths++;
         if (attempt != null) {
             attempt.count("repath");
@@ -576,9 +622,6 @@ public final class PathExecutor {
             io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.changed("path", "step",
                     index + "/" + path.size() + " " + n.move() + " to " + n.x() + "," + n.y() + "," + n.z()
                             + (n.move() == PathNode.Move.FLIGHT ? " (" + n.hops() + " hops, yaw " + n.yaw() + ", pitch " + n.pitch() + ")" : ""));
-        } else if (direct != Direct.OFF) {
-            io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.changed("path", "step", "DIRECT " + direct
-                    + (line == null ? "" : " " + lineAt + "/" + line.size()));
         } else {
             io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.changed("path", "step", state);
         }
@@ -587,30 +630,22 @@ public final class PathExecutor {
             return;
         }
         ticks++;
+        paused |= io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused();
         if (hopCooldown > 0) {
             hopCooldown--;
         }
-        if (landThenPlan) {
-            if (p.onGround() || p.isInWater()) {
-                landThenPlan = false;
-                startSearch();
-            }
-            publish();
-            return;
-        }
-        if (direct == Direct.LINE) {
-            tickLine(p);
-            publish();
-            return;
-        }
-        if (direct == Direct.CLICK) {
-            tickDirect(mc, p);
-            publish();
-            return;
-        }
+        BONUS.tick(ticks, stats(p).speed());
         if (state == State.SEARCHING) {
             if (searchDelay > 0) {
                 searchDelay--;
+                publish();
+                return;
+            }
+            if (falling) {
+                landingTicks++;
+                if (Pathfinder.floorKnown() || landingTicks >= MAX_LANDING_TICKS) {
+                    startSearch();
+                }
                 publish();
                 return;
             }
@@ -623,10 +658,6 @@ public final class PathExecutor {
             result = r;
             if (r != null) {
                 totalSearchMs += r.millis();
-            }
-            if (direct == Direct.WALK && (r == null || !r.usable())) {
-                endDirect("no walk along the line (" + (r == null ? "no result" : r.reason()) + ")", true);
-                return;
             }
             if (r == null || !r.usable()) {
                 if (r != null && r.status() == PathResult.Status.FOUND) {
@@ -645,7 +676,6 @@ public final class PathExecutor {
                     return;
                 }
                 String why = r == null ? "no result" : r.reason();
-                noGround = true;
                 repaths++;
                 if (repaths > maxRepaths) {
                     finish(State.FAILED, "no path: " + why);
@@ -656,6 +686,8 @@ public final class PathExecutor {
                 return;
             }
             path = r.nodes();
+            landingTicks = 0;
+            planned(r);
             checks.newPath();
             ReportSnapshot.recordPath(path, goal);
             walk.reset();
@@ -671,12 +703,29 @@ public final class PathExecutor {
         if (retargetSearch != null && retargetSearch.isDone()) {
             PathResult r = retargetSearch.getNow(null);
             retargetSearch = null;
-            if (r != null && r.usable()) {
-                path = r.nodes();
+            boolean flying = airborneFlight();
+            if (flying && path.get(index) != flightOn) {
+                retarget(goal); // it took off meanwhile, from where that search began or beyond
+            } else if (flying) {
+                // The flight goes on as it is, and the new way from its end. None from there: look again once landed.
+                List<PathNode> on = new ArrayList<>(path.subList(index - 1, index + 1));
+                if (r != null && r.usable()) {
+                    on.addAll(r.nodes().subList(1, r.nodes().size()));
+                    planned(r);
+                }
+                flightIndex = 1;
+                path = on;
+                index = 1;
                 checks.newPath();
                 ReportSnapshot.recordPath(path, goal);
                 progress.reset();
-                index = WalkSteer.advance(body(p), path, 1);
+            } else if (r != null && r.usable()) {
+                path = r.nodes();
+                planned(r);
+                checks.newPath();
+                ReportSnapshot.recordPath(path, goal);
+                progress.reset();
+                index = WalkSteer.join(p.level(), body(p), path, p.maxUpStep());
                 stuck = 0;
                 lastProgressPos = p.position();
             } else {
@@ -727,18 +776,8 @@ public final class PathExecutor {
                 return;
             }
         }
-        if (direct == Direct.WALK && (index >= path.size() || (ticks & 3) == 0 && p.onGround() && clickAvailable(p))) {
-            // Walked along the line far enough (or a click gets on from here): back to clicking.
-            releaseMovement();
-            direct = Direct.CLICK;
-            return;
-        }
-        if (directBack(p)) {
-            return;
-        }
         if (index >= path.size()) {
             if (result != null && result.status() == PathResult.Status.PARTIAL) {
-                noGround = true;
                 repath("end of partial path");
             } else if (arrived(p, 1.0)) {
                 finish(State.ARRIVED, "");
@@ -773,23 +812,16 @@ public final class PathExecutor {
         }
 
         if (flightIndex >= 0 && index != flightIndex) {
-            resetFlight(); // the index moved on (e.g. landed exactly on a later node)
+            resetFlight(); // the index moved on
         }
         if (manaBack() && (p.onGround() || p.isInWater())) {
-            replan("mana is back, taking flights again");
-            return;
-        }
-        if (glide(mc, p)) {
-            publish();
-            if (renderPath) {
-                draw();
-            }
+            replan("mana is back, teleporting again");
             return;
         }
         if (path.get(index).move() == PathNode.Move.FLIGHT) {
             tickFlight(p);
             publish();
-            if (renderPath) {
+            if (renderPath && state == State.WALKING && index < path.size()) {
                 draw();
             }
             return;
@@ -850,138 +882,26 @@ public final class PathExecutor {
         }
     }
 
-    // --- steered teleports (Glide) ----------------------------------------------------------------
+    // --- clicks ----------------------------------------------------------------------------------
 
-    /** Ticks between clicks while gliding (players: 3 most of the time). */
-    static final int GLIDE_CLICK_GAP = 3;
-    /** Camera speed while gliding: between clicks the aim moves a degree or two, a new direction a little faster. */
-    static final float GLIDE_TURN = 7f;
+    /** Ticks between two clicks at least (players: 3 most of the time). */
+    static final int CLICK_GAP = 3;
+    /** Camera speed for a flight's aims: between clicks they move a degree or two, a new direction a little faster. */
+    static final float AIM_TURN = 7f;
     /**
-     * Camera speed for a big turn (over {@link #FLICK_ANGLE}) in the air: at {@link #GLIDE_TURN} a line doubling back
+     * Camera speed for a big turn (over {@link #FLICK_ANGLE}) in the air: at {@link #AIM_TURN} a flight doubling back
      * over a wall takes as long as falling back down; a player flicks.
      */
     static final float FLICK_TURN = 24f;
     static final float FLICK_ANGLE = 45f;
     /** Downward speed (blocks a tick) past which the camera turns at {@link #FLICK_TURN} whatever the angle. */
     static final double FALLING_SPEED = 0.25;
-    private List<PathNode> glidePath;
-    private Glide.Route glideRoute;
-    private double[] glideArc;
-    /** Where on {@link #glideRoute} the player is (only moves forward). */
-    private int glideAt;
-    private boolean gliding;
-    private Vec3 glideClickPos;
-    private int glideClickTick = -100;
-    private int glideFailures;
-    private int glideAimTicks;
-    private int glideOffUntil;
-    private int glideClicks;
+    /** Ticks after which a click that did not move the player is taken as refused. */
+    static final int ANSWER_TICKS = 10;
 
-    /**
-     * Steered teleport travel (see {@link Glide}): while flights are planned and mana allows, click every
-     * {@value #GLIDE_CLICK_GAP} ticks toward the farthest point of the route a click reaches from where the player
-     * really is, in the air or on the ground. True while it drives this tick; false hands back to walking (and to the
-     * planned flights, which stay as the fallback).
-     */
-    private boolean glide(Minecraft mc, LocalPlayer p) {
-        if (clickOutcome(p)) {
-            return endGlide("three clicks in a row did not move us");
-        }
-        if (!teleports() || !settings.airTravel || settings.direct || flightFailures >= MAX_FLIGHT_FAILURES || flightIndex >= 0 || hop != null
-                || io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() || ticks < glideOffUntil) {
-            return endGlide(!teleports() ? "teleport off" : !settings.airTravel || settings.direct ? "ground route only" : flightFailures >= MAX_FLIGHT_FAILURES ? "too many failed flights"
-                    : flightIndex >= 0 ? "a planned flight took over" : hop != null ? "a teleport shortcut took over"
-                    : io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() ? "a screen is open" : "paused after refused clicks");
-        }
-        if (item == null && ticks - itemCheckedAt > 40) {
-            item = TeleportItem.find();
-            itemCheckedAt = ticks;
-        }
-        if (item == null || !item.hasInstant()) {
-            return endGlide("no teleport item");
-        }
-        // Any route will do, walked or flown: on a walking route (mana ran low earlier) a click is still taken
-        // whenever one is affordable, since one covers in a few ticks what takes over a second to walk.
-        int range = settings.flightRange > 0 ? settings.flightRange : item.instantRange();
-        if (glidePath != path) {
-            glidePath = path;
-            glideRoute = Glide.densify(path);
-            glideArc = Glide.arc(glideRoute.nodes());
-            glideAt = 0;
-        }
-        List<PathNode> route = glideRoute.nodes();
-        while (glideAt < route.size() - 1 && glideRoute.orig()[glideAt] < index - 1) {
-            glideAt++; // the walker moved on
-        }
-        Vec3 pos = p.position();
-        if (glideClickPos != null) {
-            return true; // a click is on its way (see clickOutcome)
-        }
-        int at = Math.max(glideAt, Glide.nearest(route, glideAt, pos.x, pos.y, pos.z));
-        if (glideArc[glideArc.length - 1] - glideArc[at] < 6) {
-            return endGlide("the last few blocks are walked");
-        }
-        Transmission.Free free = Transmission.Free.of(p.level());
-        java.util.function.BiPredicate<Float, Float> allowed = (yw, pt) -> !refused(pos, yw, pt);
-        Glide.Choice c = Glide.choose(free, route, glideArc, at, pos.x, pos.y, pos.z, p.getYRot(), p.getXRot(), range,
-                allowed);
-        if (c == null && glideClickPos == null && p.onGround() && ticks - glideJumpTick > 20
-                && Glide.choose(free, route, glideArc, at, pos.x, pos.y + JUMP_CLICK_HEIGHT, pos.z, p.getYRot(),
-                p.getXRot(), range, allowed) != null) {
-            // Something in front blocks every click from the ground, but not from a jump: jump, and the clicks are
-            // picked again from the air.
-            glideJumpTick = ticks;
-            InputManager.click(this, InputKey.JUMP);
-            io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "glide: jumping over what blocks the click");
-            return true;
-        }
-        if (c == null) {
-            return endGlide("no click from here lands on the route");
-        }
-        if (!ManaTracker.canAfford(item.instantMana(), settings.manaReserve) || ManaTracker.recentlyEmpty(3_000)) {
-            return endGlide("mana low");
-        }
-        if (!gliding) {
-            gliding = true;
-            glideAimTicks = 0;
-            releaseMovement();
-            io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT,
-                    "glide: from %.1f %.1f %.1f toward node %d (%.0f blocks along)", pos.x, pos.y, pos.z, c.node(), c.gain()));
-        }
-        if (InputManager.selectedHotbar() != item.slot()) {
-            if (restoreSlot < 0) {
-                restoreSlot = InputManager.selectedHotbar();
-            }
-            InputManager.selectHotbar(item.slot());
-        }
-        RotationRequest aim = RotationManager.request(this, RotationTarget.angles(c.yaw(), c.pitch()),
-                RotationManager.PRIORITY_NORMAL, GLIDE_TURN).easing(RotationRequest.Easing.SMOOTH);
-        if (glideClickPos == null && ticks - glideClickTick >= GLIDE_CLICK_GAP) {
-            if (aim.isOnTarget(1.5f) && serverHasRotation()) {
-                InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
-                glideClickTick = ticks;
-                glideClickPos = pos;
-                glideClickYaw = p.getYRot();
-                glideClickPitch = p.getXRot();
-                glideClicks++;
-                glideAimTicks = 0;
-            } else if (++glideAimTicks > 30) {
-                // The camera never gets there (another module holds it?): walk for a while.
-                glideOffUntil = ticks + 100;
-                return endGlide("the camera never got to the aim");
-            }
-        }
-        return true;
-    }
-
-    /** Feet height gained by a jump that a click is tried from when none works from the ground. */
-    static final double JUMP_CLICK_HEIGHT = 1.2;
     /** A refused click is not tried again from the same block within this many degrees, for this many ticks. */
     static final float REFUSED_DEGREES = 10f;
     static final int REFUSED_TICKS = 1200;
-    private int glideJumpTick = -1000;
-    private float glideClickYaw;
-    private float glideClickPitch;
     /** Clicks Hypixel did not move us for: {x, y, z (feet block), yaw, pitch, tick}. */
     private final List<float[]> refusedClicks = new java.util.ArrayList<>();
 
@@ -1008,7 +928,7 @@ public final class PathExecutor {
             }
         }
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT,
-                "glide: a click did not move us (from %.2f %.2f %.2f, yaw %.1f pitch %.1f); within 4 blocks:%s",
+                "a click did not move us (from %.2f %.2f %.2f, yaw %.1f pitch %.1f); within 4 blocks:%s",
                 from.x, from.y, from.z, yaw, pitch, seen.length() == 0 ? " only air" : seen));
     }
 
@@ -1019,408 +939,11 @@ public final class PathExecutor {
         int bz = (int) Math.floor(pos.z);
         for (float[] r : refusedClicks) {
             if (r[0] == bx && r[1] == by && r[2] == bz && ticks - r[5] <= REFUSED_TICKS
-                    && Math.abs(Glide.wrap(yaw - r[3])) < REFUSED_DEGREES && Math.abs(pitch - r[4]) < REFUSED_DEGREES) {
+                    && Math.abs(Rotation.wrap(yaw - r[3])) < REFUSED_DEGREES && Math.abs(pitch - r[4]) < REFUSED_DEGREES) {
                 return true;
             }
         }
         return false;
-    }
-
-    /**
-     * Settles a click on its way, whether or not gliding goes on: once the server moves us, the route (and the
-     * walker's place on the path) carries on from where we landed; a click that moves nothing in 10 ticks is
-     * remembered as refused. Handled before anything else so a glide that stops meanwhile never loses a landing, which
-     * would leave the walker heading back to a node already flown past. True after a third refusal in a row.
-     */
-    private boolean clickOutcome(LocalPlayer p) {
-        if (glideClickPos == null) {
-            return false;
-        }
-        Vec3 pos = p.position();
-        if (pos.distanceTo(glideClickPos) > 0.9) {
-            glideClickPos = null;
-            glideFailures = 0;
-            if (glidePath == path && glideRoute != null) {
-                List<PathNode> route = glideRoute.nodes();
-                glideAt = Math.max(glideAt, Glide.nearest(route, glideAt, pos.x, pos.y, pos.z));
-                index = Math.max(index, Math.min(path.size() - 1, glideRoute.orig()[glideAt]));
-            }
-            lastProgressPos = pos;
-            stuck = 0;
-        } else if (ticks - glideClickTick > 10) {
-            refuse(p, glideClickPos, glideClickYaw, glideClickPitch);
-            glideClickPos = null;
-            if (++glideFailures >= 3) {
-                glideFailures = 0;
-                glideOffUntil = ticks + 200;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Stops gliding (if it was), noting why; always false, for {@code return endGlide(why)}. */
-    private boolean endGlide(String why) {
-        if (gliding) {
-            gliding = false;
-            RotationManager.cancelAll(this);
-            io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "glide: walking on (" + glideClicks + " clicks so far): " + why);
-        }
-        return false;
-    }
-
-    // --- direct teleport travel (Approach) --------------------------------------------------------
-
-    /** Direct travel: off, waiting for the line, clicking along it, or walking a stretch of it no click gets on. */
-    private enum Direct { OFF, LINE, CLICK, WALK }
-
-    private Direct direct = Direct.OFF;
-    private CompletableFuture<List<int[]>> lineSearch;
-    private List<int[]> line;
-    private double[] lineArc;
-    private int lineAt;
-    /** Lines searched this walk; at {@link #MAX_LINES} the rest is walked. */
-    private int lines;
-    static final int MAX_LINES = 4;
-    /** This many blocks of line left are walked (the ground planner's short search). */
-    static final double DIRECT_CLOSE = 8;
-    /** A trip shorter than this (straight, blocks) is walked. */
-    static final double DIRECT_MIN_TRIP = 16;
-    /** Walks along the line per line: a line that keeps needing them is given up for a new one. */
-    static final int MAX_LINE_WALKS = 6;
-    private int lineWalks;
-    /** The least line left after any click on this line, and clicks since it last went down by {@link #CLICK_GAIN}. */
-    private double bestLeft;
-    private int clicksSinceGain;
-    /** The click being aimed at (kept while it still works from where the player is). */
-    private Approach.Choice directAim;
-    /** A click where the camera already looks is taken when it gains this share of the aimed click's gain. */
-    static final double NOW_GAIN = 0.6;
-    /** Clicks in a row without getting {@link #CLICK_GAIN} blocks further along the line before it is walked. */
-    static final int MAX_CLICKS_WITHOUT_GAIN = 6;
-    static final double CLICK_GAIN = 2;
-    private Vec3 directClickPos;
-    private int directClickTick = -100;
-    private float directClickYaw;
-    private float directClickPitch;
-    private int directFailures;
-    private int directAimTicks;
-    private int directJumpTick = -100;
-    private int directClicks;
-    /** Tick before which direct travel is not started again (after it ended for want of mana, or found nothing). */
-    private int directRetryAt;
-    /** Plan as soon as the player is on the ground (direct travel ended in the air). */
-    private boolean landThenPlan;
-    /** The last search on foot found no way: clicking is tried however short the trip is. */
-    private boolean noGround;
-    /** This line was started for want of a way on foot, so it is clicked to its very end. */
-    private boolean lineOnly;
-
-    /**
-     * Starts direct travel (see {@link Approach}) when it is on, the trip is long enough, a teleport item is on the
-     * hotbar and mana pays for a couple of clicks: snapshots the box around the trip and searches the line off the
-     * client thread. True when the search started.
-     */
-    private boolean startDirect(BlockPos start) {
-        boolean only = noGround;
-        noGround = false;
-        if (!settings.direct || !teleports() || lines >= MAX_LINES || !only && ticks < directRetryAt) {
-            return false;
-        }
-        BlockPos to = goal.hint();
-        if (to == null || Math.sqrt(start.distSqr(to)) < (only ? 2 : DIRECT_MIN_TRIP)) {
-            return false;
-        }
-        item = TeleportItem.find();
-        itemCheckedAt = ticks;
-        if (item == null || !item.hasInstant() || !ManaTracker.canAfford(2 * item.instantMana(), settings.manaReserve)) {
-            return false;
-        }
-        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return false;
-        }
-        int[] from = {start.getX(), start.getY(), start.getZ()};
-        int[] end = {to.getX(), to.getY(), to.getZ()};
-        int[] box = Approach.box(from, end);
-        BlockSnapshot snap = BlockSnapshot.capture(level, box[0] - 3, box[1] - 3, box[2] - 3, box[3] + 3, box[4] + 3,
-                box[5] + 3);
-        CompletableFuture<List<int[]>> f = new CompletableFuture<>();
-        long t0 = System.nanoTime();
-        Pathfinder.runAsync(() -> {
-            try {
-                List<int[]> l = f.isDone() ? null : Approach.route(snap::get, from, end, f::isCancelled);
-                io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT,
-                        "direct: line %s (%d explored, %d ms)", l == null ? "not found" : String.format(Locale.ROOT,
-                                "%.0f blocks to %d,%d,%d", Approach.arc(l)[l.size() - 1], l.getLast()[0], l.getLast()[1],
-                                l.getLast()[2]), Approach.lastExplored, (System.nanoTime() - t0) / 1_000_000));
-                f.complete(l);
-            } catch (Throwable t) {
-                io.github.bogdanvelicu.kelpie.Kelpie.LOGGER.error("Direct travel line search failed", t);
-                f.complete(null);
-            }
-        });
-        lineSearch = f;
-        lineOnly = only;
-        lines++;
-        direct = Direct.LINE;
-        state = State.SEARCHING;
-        return true;
-    }
-
-    /** The ground route searched when the open-air line stops short ({@link #tickLine}). */
-    private CompletableFuture<PathResult> groundLine;
-
-    /**
-     * A ground route as a line for clicking: its nodes a block up where there is headroom (clicks land in the air
-     * anyway), string-pulled through open air ({@link Approach#smooth}).
-     */
-    static List<int[]> straightened(Level level, List<PathNode> nodes) {
-        return straightened((Approach.Blocks) (x, y, z) -> level.getBlockState(new BlockPos(x, y, z)), nodes);
-    }
-
-    static List<int[]> straightened(Approach.Blocks w, List<PathNode> nodes) {
-        if (nodes.size() < 2) {
-            return null;
-        }
-        List<int[]> pts = new ArrayList<>();
-        for (PathNode n : nodes) {
-            boolean up = (BlockClass.of(w.at(n.x(), n.y() + 2, n.z())) & BlockClass.PASSABLE) != 0;
-            pts.add(new int[] {n.x(), up ? n.y() + 1 : n.y(), n.z()});
-        }
-        return Approach.smooth(w, pts, pts.getFirst(), pts.getLast());
-    }
-
-    private void tickLine(LocalPlayer p) {
-        if (lineSearch != null && !lineSearch.isDone() || groundLine != null && !groundLine.isDone()) {
-            return;
-        }
-        List<int[]> l;
-        if (groundLine != null) {
-            PathResult r = groundLine.getNow(null);
-            groundLine = null;
-            l = r != null && r.usable() ? straightened(p.level(), r.nodes()) : null;
-            io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "direct: ground route " + (l == null
-                    ? "not found either (" + (r == null ? "no result" : r.reason()) + ")"
-                    : String.format(Locale.ROOT, "straightened to a %.0f-block line", Approach.arc(l)[l.size() - 1])));
-        } else {
-            l = lineSearch == null ? null : lineSearch.getNow(null);
-            lineSearch = null;
-            BlockPos to = goal.hint();
-            int[] e = l == null ? null : l.getLast();
-            if (to != null && (e == null || Math.sqrt(to.distSqr(new BlockPos(e[0], e[1], e[2]))) > DIRECT_CLOSE)) {
-                // The open-air line stops short (a dead end near the destination, or past the time it may take): the
-                // ground route, straightened through open air, is the line instead. The ground planner knows the tunnels.
-                io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "direct: the open-air line stops short"
-                        + (e == null ? "" : " at " + e[0] + "," + e[1] + "," + e[2]) + "; straightening the ground route");
-                groundLine = Pathfinder.findAsync(Pathfinder.playerStart(), goal, settings.copy().teleport(false));
-                return;
-            }
-        }
-        if (l == null || l.size() < 3) {
-            direct = Direct.OFF;
-            directRetryAt = ticks + 200;
-            startSearch(); // on foot
-            return;
-        }
-        line = l;
-        lineArc = Approach.arc(l);
-        lineAt = 0;
-        lineWalks = 0;
-        bestLeft = Double.MAX_VALUE;
-        clicksSinceGain = 0;
-        directAim = null;
-        path = List.of();
-        index = 0;
-        direct = Direct.CLICK;
-        state = State.WALKING;
-        lastProgressPos = p.position();
-        stuck = 0;
-    }
-
-    /**
-     * One tick of clicking along the line: settles the click on its way, then picks the next one from where the player
-     * really is ({@link Approach#choose}), aims, and clicks once the server has the aim. With nothing to click: waits
-     * out a fall, jumps when a click works from a jump, walks to where the line has a floor ({@link Approach#walkTarget}),
-     * or ends direct travel.
-     */
-    private void tickDirect(Minecraft mc, LocalPlayer p) {
-        if (arrived(p)) {
-            finish(State.ARRIVED, "");
-            return;
-        }
-        if (directClickPos != null) {
-            if (p.position().distanceTo(directClickPos) > 0.9) {
-                directClickPos = null;
-                directFailures = 0;
-                lastProgressPos = p.position();
-                stuck = 0;
-            } else if (ticks - directClickTick > 10) {
-                refuse(p, directClickPos, directClickYaw, directClickPitch);
-                directClickPos = null;
-                if (++directFailures >= 3) {
-                    endDirect("three clicks in a row did not move us", false);
-                    return;
-                }
-            } else {
-                return; // a click is on its way
-            }
-        }
-        if (io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused()) {
-            return;
-        }
-        if (item == null || ticks - itemCheckedAt > 40) {
-            item = TeleportItem.find();
-            itemCheckedAt = ticks;
-        }
-        if (item == null || !item.hasInstant()) {
-            endDirect("no teleport item", false);
-            return;
-        }
-        Vec3 pos = p.position();
-        lineAt = Approach.nearest(line, lineAt, pos.x, pos.y, pos.z);
-        drawLine(p);
-        Transmission.Free free = Transmission.Free.of(p.level());
-        // Close to the end the rest is walked, but only where walking gets there: under a ledge, or in the air with
-        // the floor far below it (a 10-block fall and no way back up), one more click goes onto it.
-        BlockPos to = goal.hint();
-        int[] end = to == null ? line.getLast() : new int[] {to.getX(), to.getY(), to.getZ()};
-        boolean close = lineArc[lineArc.length - 1] - lineArc[lineAt] <= DIRECT_CLOSE;
-        boolean onLedge = lineOnly || end[1] - Approach.groundBelow(free, p.getBlockX(), p.getBlockY(), p.getBlockZ())
-                > settings.maxJump;
-        if (close && !onLedge) {
-            endDirect("the last few blocks are walked", false);
-            return;
-        }
-        if (!ManaTracker.canAfford(item.instantMana(), settings.manaReserve) || ManaTracker.recentlyEmpty(3_000)) {
-            directRetryAt = ticks + MANA_WAIT_TICKS;
-            endDirect("mana low", false);
-            return;
-        }
-        int range = item.instantRange();
-        java.util.function.BiPredicate<Float, Float> allowed = (yw, pt) -> !refused(pos, yw, pt);
-        // Near enough for the ledge itself: the clicks onto it, or while none is found the ones along the line.
-        if (!onLedge || pos.distanceTo(new Vec3(end[0] + 0.5, end[1], end[2] + 0.5)) > 2 * range || !close
-                && Approach.finish(free, end, pos.x, pos.y, pos.z, p.getYRot(), p.getXRot(), range, allowed) == null) {
-            end = null;
-        }
-        // Keep the click being aimed at while it still works from here: choosing afresh every tick favours whatever
-        // the turning camera is nearest, so the aim chases itself and, falling, never settles
-        // (no click on a 29-block fall).
-        // In the air the aim is judged from where the player will be once the camera gets there, not from here: falling
-        // a block or more a tick, an aim chosen for this spot is stale on arrival, the next one is chosen, and the camera
-        // chases aims to the floor (40 ticks, a 53-block fall, no click).
-        boolean airborne = !p.onGround() && !p.isInWater();
-        Approach.Choice c = null;
-        if (directAim != null && allowed.test(directAim.yaw(), directAim.pitch())) {
-            Vec3 at = airborne ? predict(p, turnTicks(p, directAim.yaw(), directAim.pitch())) : pos;
-            c = clickAt(free, end, at, directAim.yaw(), directAim.pitch(), range);
-        }
-        if (c == null) {
-            c = chooseClick(free, end, pos, p, range, allowed);
-            if (c != null && airborne) {
-                Vec3 at = predict(p, turnTicks(p, c.yaw(), c.pitch()));
-                Approach.Choice ahead = chooseClick(free, end, at, p, range, allowed);
-                if (ahead != null) {
-                    c = ahead;
-                }
-            }
-        }
-        directAim = c;
-        if (c == null && p.onGround() && ticks - directJumpTick > 20 && Approach.choose(free, line, lineArc, lineAt, pos.x,
-                pos.y + Approach.JUMP_HEIGHT, pos.z, p.getYRot(), p.getXRot(), range, allowed) != null) {
-            directJumpTick = ticks;
-            InputManager.click(this, InputKey.JUMP);
-            io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "direct: jumping over what blocks the click");
-            return;
-        }
-        if (c == null) {
-            if (!p.onGround() && !p.isInWater()) {
-                return; // falling: look again on the way down, and from the floor
-            }
-            if (end != null) {
-                endDirect("no click gets onto the last ledge", false);
-                return;
-            }
-            int[] t = Approach.walkTarget(free, line, lineArc, lineAt);
-            if (t != null && ++lineWalks <= MAX_LINE_WALKS) {
-                RotationManager.cancelAll(this);
-                io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT,
-                        "direct: no click gets on from %.1f %.1f %.1f; walking along the line to %d,%d,%d", pos.x, pos.y,
-                        pos.z, t[0], t[1], t[2]));
-                direct = Direct.WALK;
-                state = State.SEARCHING;
-                search = Pathfinder.findAsync(Pathfinder.playerStart(), Goal.near(new BlockPos(t[0], t[1], t[2]), 1),
-                        settings);
-                return;
-            }
-            endDirect("no click or walk along the line from here", true);
-            return;
-        }
-        if (InputManager.selectedHotbar() != item.slot()) {
-            if (restoreSlot < 0) {
-                restoreSlot = InputManager.selectedHotbar();
-            }
-            InputManager.selectHotbar(item.slot());
-        }
-        releaseMovement();
-        // Falling, every tick of turning costs height the next click may not make up (a 74 degree
-        // turn at the glide speed while dropping, the click window closed, then a 50-block fall): a player flicks.
-        boolean falling = !p.onGround() && !p.isInWater() && p.getDeltaMovement().y < -FALLING_SPEED;
-        boolean flick = !p.onGround() && (falling || Math.abs(Rotation.wrap(c.yaw() - p.getYRot())) > FLICK_ANGLE);
-        RotationRequest aim = RotationManager.request(this, RotationTarget.angles(c.yaw(), c.pitch()),
-                RotationManager.PRIORITY_NORMAL, flick ? FLICK_TURN : GLIDE_TURN).easing(RotationRequest.Easing.SMOOTH);
-        if (ticks - directClickTick >= GLIDE_CLICK_GAP) {
-            // Or where the camera already looks, when that click is nearly as good: no waiting on the last degree.
-            Approach.Choice now = serverHasRotation() && allowed.test(p.getYRot(), p.getXRot())
-                    ? clickAt(free, end, pos, p.getYRot(), p.getXRot(), range)
-                    : null;
-            if (serverHasRotation() && (aim.isOnTarget(1.5f) || now != null && now.gain() >= c.gain() * NOW_GAIN)) {
-                directAim = null;
-                InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
-                directClickTick = ticks;
-                directClickPos = pos;
-                directClickYaw = p.getYRot();
-                directClickPitch = p.getXRot();
-                directClicks++;
-                directAimTicks = 0;
-                double left = lineArc[lineArc.length - 1] - lineArc[lineAt];
-                if (left < bestLeft - CLICK_GAIN) {
-                    bestLeft = left;
-                    clicksSinceGain = 0;
-                } else if (++clicksSinceGain >= MAX_CLICKS_WITHOUT_GAIN) {
-                    // Clicking up and falling back (a turn not made in time, a ledge it never lands on): walk instead.
-                    endDirect(String.format(Locale.ROOT, "%d clicks without getting further than %.0f blocks from the end",
-                            clicksSinceGain, bestLeft), false);
-                    return;
-                }
-                if (attempt != null) {
-                    attempt.count("teleport");
-                }
-                if (directClicks == 1 || directClicks % 5 == 0) {
-                    io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT,
-                            "direct: click %d from %.1f %.1f %.1f (yaw %.0f pitch %.0f), %.0f blocks of line left",
-                            directClicks, pos.x, pos.y, pos.z, c.yaw(), c.pitch(),
-                            lineArc[lineArc.length - 1] - lineArc[lineAt]));
-                }
-            } else if (++directAimTicks > 30) {
-                directRetryAt = ticks + 200;
-                endDirect("the camera never got to the aim", false);
-            }
-        }
-    }
-
-    /** The best click from {@code at}: along the line, or onto {@code end} when that is not null. */
-    private Approach.Choice chooseClick(Transmission.Free free, int[] end, Vec3 at, LocalPlayer p, int range,
-                                        java.util.function.BiPredicate<Float, Float> allowed) {
-        return end != null ? Approach.finish(free, end, at.x, at.y, at.z, p.getYRot(), p.getXRot(), range, allowed)
-                : Approach.choose(free, line, lineArc, lineAt, at.x, at.y, at.z, p.getYRot(), p.getXRot(), range, allowed);
-    }
-
-    /** What the click at exactly this aim does from {@code at} (see {@link #chooseClick}), or null when no good. */
-    private Approach.Choice clickAt(Transmission.Free free, int[] end, Vec3 at, float yaw, float pitch, int range) {
-        return end != null ? Approach.finishes(free, end, at.x, at.y, at.z, yaw, pitch, range)
-                : Approach.evaluate(free, line, lineArc, lineAt, at.x, at.y, at.z, yaw, pitch, range);
     }
 
     /** Ticks the camera takes from where it looks to ({@code yaw}, {@code pitch}) at the airborne turn speed. */
@@ -1442,68 +965,6 @@ public final class PathExecutor {
             vy = (vy - 0.08) * 0.98;
         }
         return new Vec3(x, y, z);
-    }
-
-    /** Whether a click along the line gets on from where the player stands (checked while walking a stretch of it). */
-    private boolean clickAvailable(LocalPlayer p) {
-        if (line == null || item == null) {
-            return false;
-        }
-        Vec3 pos = p.position();
-        int at = Approach.nearest(line, lineAt, pos.x, pos.y, pos.z);
-        return Approach.choose(Transmission.Free.of(p.level()), line, lineArc, at, pos.x, pos.y, pos.z, p.getYRot(),
-                p.getXRot(), item.instantRange(), (yw, pt) -> !refused(pos, yw, pt)) != null;
-    }
-
-    /**
-     * Ends clicking along the line: with {@code newLine}, a new line is searched from where the player lands (up to
-     * {@link #MAX_LINES} a walk); otherwise the rest is planned on foot. Either way once the player is on the ground.
-     */
-    private void endDirect(String why, boolean newLine) {
-        io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "direct: stopped clicking after " + directClicks + " clicks: " + why);
-        direct = Direct.OFF;
-        directClickPos = null;
-        directAim = null;
-        RotationManager.cancelAll(this);
-        releaseMovement();
-        if (!newLine) {
-            directRetryAt = Math.max(directRetryAt, ticks + 100);
-        }
-        landThenPlan = true;
-        state = State.SEARCHING;
-    }
-
-    /**
-     * While walking the rest on foot: goes back to clicking (a new line from here) once mana is back and the
-     * destination is still far, checked every second. True when it did.
-     */
-    private boolean directBack(LocalPlayer p) {
-        if (!settings.direct || !teleports() || direct != Direct.OFF || lines >= MAX_LINES || ticks < directRetryAt
-                || ticks % 20 != 0 || !p.onGround()) {
-            return false;
-        }
-        BlockPos to = goal.hint();
-        if (to == null || Math.sqrt(p.blockPosition().distSqr(to)) < 3 * DIRECT_MIN_TRIP || item == null
-                || !ManaTracker.canAfford(4 * item.instantMana(), settings.manaReserve)) {
-            return false;
-        }
-        replan("mana is back: clicking toward the destination again");
-        return true;
-    }
-
-    private void drawLine(LocalPlayer p) {
-        if (!renderPath || line == null) {
-            return;
-        }
-        List<Vec3> pts = new ArrayList<>();
-        pts.add(p.position().add(0, 0.1, 0));
-        for (int i = lineAt; i < line.size(); i += 2) {
-            int[] n = line.get(i);
-            pts.add(new Vec3(n[0] + 0.5, n[1] + 0.1, n[2] + 0.5));
-        }
-        Render3D.polyline(pts, 0xFFFFAA33, true);
-        int[] e = line.getLast();
-        Render3D.blockBox(new BlockPos(e[0], e[1], e[2]), 0xFF55FF55, 0x3055FF55, true);
     }
 
     // --- teleport shortcuts ----------------------------------------------------------------------
@@ -1532,15 +993,18 @@ public final class PathExecutor {
         if (item == null) {
             return false;
         }
+        // Instant Transmission is in the plan where it is faster; here it is clicked only for the speed it gives.
         boolean ether = item.hasEtherwarp() && ManaTracker.canAfford(item.etherMana(), settings.manaReserve);
-        // With flights planned, Instant Transmission is already in the path; shortcuts are Etherwarp only.
-        boolean instant = settings.flightRange <= 0 && !settings.direct && item.hasInstant()
-                && ManaTracker.canAfford(item.instantMana(), settings.manaReserve);
+        boolean instant = item.hasInstant() && bonusClick() && ManaTracker.canAfford(item.instantMana(), settings.manaReserve);
         if (!ether && !instant) {
             return false;
         }
-        TeleportPlanner.Hop h = TeleportPlanner.pick(TeleportPlanner.Blocks.of(mc.level), p.position(), true, path,
-                index, item, settings.teleportMinSaving, ether, instant);
+        List<PathNode> onFoot = path.subList(0, nextFlight());
+        TeleportPlanner.Hop h = ether ? TeleportPlanner.pick(TeleportPlanner.Blocks.of(mc.level), p.position(), true, onFoot,
+                index, item, etherSaving(settings), true, false) : null;
+        if (h == null && instant) {
+            h = TeleportPlanner.pick(TeleportPlanner.Blocks.of(mc.level), p.position(), true, onFoot, index, item, 0, false, true);
+        }
         if (h == null) {
             return false;
         }
@@ -1554,99 +1018,157 @@ public final class PathExecutor {
         return true;
     }
 
-    // --- flights (Instant Transmission chains planned by the pathfinder) -----------------------------
+    /** Blocks an Etherwarp must save beyond {@link TeleportPlanner#ETHER_COST}: both are times, more blocks for a fast runner. */
+    static double etherSaving(PathSettings s) {
+        return (s.teleportMinSaving + TeleportPlanner.ETHER_COST) * Math.max(1, s.scale()) - TeleportPlanner.ETHER_COST;
+    }
+
+    /** What clicks were seen to do to the player's speed, over all walks. */
+    private static final SpeedBonus BONUS = new SpeedBonus();
+    /** Ticks a click for its speed must save beyond what it takes. */
+    static final double BONUS_SAVING = 10;
+
+    /** Whether a click now, for the speed it was seen to give, saves clearly more than it takes on the run ahead. */
+    private boolean bonusClick() {
+        double run = 0;
+        for (int j = index; j < nextFlight(); j++) {
+            run += Math.hypot(path.get(j).x() - path.get(j - 1).x(), path.get(j).z() - path.get(j - 1).z());
+        }
+        return BONUS.saves(run / settings.runSpeed) > BONUS_SAVING + TravelClock.TAKE_OFF + TravelClock.LANDING;
+    }
+
+    /** The index of the next flight of the path, or its end. */
+    private int nextFlight() {
+        int j = index;
+        while (j < path.size() && path.get(j).move() != PathNode.Move.FLIGHT) {
+            j++;
+        }
+        return j;
+    }
+
+    // --- flights (planned by TravelPlanner, flown by FlightPilot) --------------------------------------
 
     private int flightIndex = -1;
     private int flightTicks;
+    /** Hops of the flight made so far. */
+    private int flightMade;
     private int flightClicks;
-    private int flightLastClick;
+    private int flightClickTick;
     private Vec3 flightClickPos;
-    private boolean flightLanding;
+    /** Speed upwards (blocks a tick, falling is negative) at that click. */
+    private double flightClickRise;
+    /** What that click was made for; null when it is not expected to get on. */
+    private FlightPilot.Click flightClick;
+    /** The look of the click before, for how much of the time between two clicks went into turning. */
+    private double[] flightLastLook;
+    private float flightClickYaw;
+    private float flightClickPitch;
+    private int flightRefused;
+    private int flightAimTicks;
+    private int flightJumpTick = -1000;
+    private int flightNoClick;
+    /** The click being aimed at (kept while it still works from where the player is). */
+    private FlightPilot.Click flightAim;
     /** Flights that went wrong in a row; at this many, the rest of the walk is on foot. A good landing resets it. */
     private int flightFailures;
     static final int MAX_FLIGHT_FAILURES = 4;
-    /** Ticks spent stepping onto the launch spot before a flight. */
-    private int centerTicks;
+    /** This near (blocks) to the planned spot, on its floor, a flight may go over into walking. */
+    private static final double BESIDE_LANDING = 6;
+    /** Ticks a flight waits for its mana at most beyond the time the measured regeneration needs. */
+    static final int MANA_PATIENCE = 60;
+    /** A plan made with mana for fewer hops than this is made again once there is mana for twice as many. */
+    static final int MANA_BACK_HOPS = 4;
+    /** The plan was made while mana was low. */
+    private boolean lowMana;
 
-    /** Hops a fresh plan must be able to pay for before it uses flights. */
-    static final int MIN_FLIGHT_HOPS = 4;
-    /** Walk at least this long after running out of mana before planning flights again. */
-    static final int MANA_WAIT_TICKS = 100;
-    /** Tick before which plans leave flights out (mana ran out). */
-    private int manaWaitUntil;
-
-    /**
-     * True while walking a plan without flights that could use them again: the teleport item is there, the walk
-     * has waited out {@link #MANA_WAIT_TICKS} and mana pays for {@link #MIN_FLIGHT_HOPS} hops. Checked every second.
-     */
+    /** Whether mana has come back since a plan was made without much of it, and enough of the way is left. Checked every second. */
     private boolean manaBack() {
-        if (!teleports() || !settings.airTravel || settings.direct || flightFailures >= MAX_FLIGHT_FAILURES || item == null || !item.hasInstant() || settings.flightRange > 0
-                || ticks < manaWaitUntil || ticks % 20 != 0 || path == null || path.size() - index < 24) {
-            return false;
-        }
-        return ManaTracker.known() && ManaTracker.canAfford(MIN_FLIGHT_HOPS * item.instantMana(), settings.manaReserve);
+        return lowMana && teleports() && item != null && item.hasInstant() && ticks % 20 == 0 && path.size() - index >= 24
+                && flightFailures < MAX_FLIGHT_FAILURES && ManaTracker.known()
+                && ManaTracker.canAfford((int) Math.ceil(2 * MANA_BACK_HOPS * hopMana()), settings.manaReserve);
+    }
+
+    /** Whether the player is on one of the path's flights, past its first click. */
+    private boolean airborneFlight() {
+        return index < path.size() && flightIndex == index && flightClicks > 0;
     }
 
     private void resetFlight() {
         flightIndex = -1;
         flightTicks = 0;
+        flightMade = 0;
         flightClicks = 0;
-        flightLastClick = 0;
+        flightClickTick = -100;
         flightClickPos = null;
-        flightLanding = false;
-        flightYaw = Float.NaN;
-        if (centerTicks > 0) {
-            InputManager.release(this, InputKey.SNEAK);
-            centerTicks = 0;
-        }
+        flightLastLook = null;
+        flightRefused = 0;
+        flightAimTicks = 0;
+        flightNoClick = 0;
+        flightAim = null;
     }
 
-    /** How close to the launch spot's centre a flight starts (graph edges are checked for 0.45 blocks off). */
-    static final double LAUNCH_TOLERANCE = 0.2;
-
     /**
-     * A {@link PathNode.Move#FLIGHT}: take the teleport item, look the planned way (from where the player really stands,
-     * toward the planned first landing), click once per hop after the server has moved us, then fall and check that
-     * the landing is the planned node.
+     * One tick of a {@link PathNode.Move#FLIGHT}: settles the click on its way, then asks {@link FlightPilot} for the
+     * next one from where the player really is, aims, and clicks once the server has the aim. Over the planned floor it
+     * falls, and the walk goes on along the same path.
      */
     private void tickFlight(LocalPlayer p) {
         PathNode n = path.get(index);
-        PathNode from = path.get(index - 1);
+        if (io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused()) {
+            return;
+        }
         if (flightIndex != index) {
             resetFlight();
-            if (item == null || !ManaTracker.canAfford(n.hops() * item.instantMana(), settings.manaReserve)
-                    || ManaTracker.recentlyEmpty(3_000)) {
-                // Out of mana: walk the rest from here; flights come back once mana has (manaBack()).
-                resetFlight();
-                manaWaitUntil = ticks + MANA_WAIT_TICKS;
-                replan("low on mana, walking");
+            if (item == null || !item.hasInstant()) {
+                item = TeleportItem.find();
+                itemCheckedAt = ticks;
+            }
+            if (item == null || !item.hasInstant() || !teleports()) {
+                replan("no teleport item");
                 return;
             }
             flightIndex = index;
             releaseMovement();
         }
         flightTicks++;
-        if (flightTicks > 30 + 15 * n.hops()) {
-            failFlight("timed out");
+        Vec3 pos = p.position();
+        lastProgressPos = pos;
+        stuck = 0;
+        if (flightClickPos != null) {
+            if (FlightPilot.teleported(flightClickPos.x, flightClickPos.y, flightClickPos.z, flightClickRise,
+                    ticks - flightClickTick, pos.x, pos.y, pos.z)) {
+                flightClickPos = null;
+                flightRefused = 0;
+                flightMade = FlightPilot.made(n, flightMade, flightClick, pos.x, pos.y, pos.z);
+                flightClick = null;
+            } else if (ticks - flightClickTick > ANSWER_TICKS) {
+                refuse(p, flightClickPos, flightClickYaw, flightClickPitch);
+                flightClickPos = null;
+                if (++flightRefused >= 3) {
+                    failFlight("three clicks in a row did not move us");
+                    return;
+                }
+            } else {
+                return; // a click is on its way
+            }
+        }
+        Transmission.Free free = Transmission.Free.of(p.level());
+        boolean airborne = !p.onGround() && !p.isInWater();
+        if (flightClicks > 0 && FlightPilot.over(free, n, p.getBlockX(), (int) Math.floor(pos.y + 0.01), p.getBlockZ())) {
+            if (!airborne) {
+                landed();
+            }
             return;
         }
-        if (flightLanding) {
-            if (p.onGround() || p.isInWater()) {
-                Vec3 pos = p.position();
-                boolean onNode = Math.abs(pos.x - n.center().x) < 2.5 && Math.abs(pos.z - n.center().z) < 2.5
-                        && Math.abs(pos.y - n.y()) < 2;
-                RotationManager.cancelAll(this);
-                resetFlight();
-                if (onNode) {
-                    index++;
-                    flightFailures = 0;
-                    lastProgressPos = pos;
-                    stuck = 0;
-                    walk.reset();
-                } else {
-                    repath("flight landed off the path");
-                }
-            }
+        if (flightClicks > 0 && !airborne && besideLanding(p, n)) {
+            landed();
+            return;
+        }
+        if (waitingForMana(p, n)) {
+            return;
+        }
+        if (flightClicks > 0 && ticks - flightClickTick > 60) {
+            failFlight("timed out");
             return;
         }
         if (InputManager.selectedHotbar() != item.slot()) {
@@ -1655,107 +1177,182 @@ public final class PathExecutor {
             }
             InputManager.selectHotbar(item.slot());
         }
-        // A chain only lands as planned from (near) its launch spot: wait to be on the ground (a replan right after a
-        // landing starts mid-air), then step onto the spot, sneaking for precision.
-        if (flightClicks == 0 && !p.onGround() && !p.isInWater()) {
+        int range = item.instantRange();
+        java.util.function.BiPredicate<Float, Float> allowed = (yw, pt) -> !refused(pos, yw, pt);
+        // The click being aimed at is kept while it still works: choosing afresh every tick favours whatever the turning
+        // camera is nearest, so the aim chases itself. In the air it is judged from where the player will be once the
+        // camera gets there: falling a block a tick, an aim chosen for this spot is stale on arrival.
+        FlightPilot.Click c = null;
+        if (flightAim != null && allowed.test(flightAim.yaw(), flightAim.pitch())) {
+            Vec3 at = airborne ? predict(p, turnTicks(p, flightAim.yaw(), flightAim.pitch())) : pos;
+            c = FlightPilot.good(free, n, flightMade, at.x, at.y, at.z, flightAim.yaw(), flightAim.pitch(), range);
+        }
+        if (c == null) {
+            c = !airborne ? FlightPilot.next(free, n, flightMade, pos.x, pos.y, pos.z, p.getYRot(), p.getXRot(), range, allowed)
+                    : FlightPilot.aim(free, n, flightMade, (yw, pt) -> {
+                        Vec3 at = predict(p, turnTicks(p, yw, pt));
+                        return new double[] {at.x, at.y, at.z};
+                    }, pos.x, pos.y, pos.z, p.getYRot(), p.getXRot(), range, allowed);
+        }
+        flightAim = c;
+        if (c == null) {
+            noClick(p, n, free, range, allowed, airborne);
             return;
         }
-        if (flightClicks == 0 && p.onGround() && centerTicks < 40) {
-            RotationManager.request(this, RotationTarget.angles(Float.isNaN(flightYaw) ? n.yaw() : flightYaw, n.pitch()),
-                    RotationManager.PRIORITY_NORMAL, human == null ? 18f : human.aimSpeed() + 6f)
-                    .easing(RotationRequest.Easing.SMOOTH);
-            double cx = from.x() + 0.5 - p.getX();
-            double cz = from.z() + 0.5 - p.getZ();
-            double yr0 = Math.toRadians(p.getYRot());
-            boolean behind = cx * -Math.sin(yr0) + cz * Math.cos(yr0) < -0.05;
-            // Never step back onto a launch spot (players don't): from here the aim is fitted instead, and when none
-            // fits, steered clicks or walking take over.
-            if (!behind && cx * cx + cz * cz > LAUNCH_TOLERANCE * LAUNCH_TOLERANCE) {
-                centerTicks++;
-                double yr = Math.toRadians(p.getYRot());
-                double fwd = cx * -Math.sin(yr) + cz * Math.cos(yr);
-                double right = cx * -Math.cos(yr) + cz * -Math.sin(yr);
-                InputManager.set(this, InputKey.SNEAK, true);
-                InputManager.set(this, InputKey.FORWARD, fwd > 0.05);
-                InputManager.set(this, InputKey.RIGHT, right > 0.05);
-                InputManager.set(this, InputKey.LEFT, right < -0.05);
-                return;
-            }
+        flightNoClick = 0;
+        boolean falling = airborne && p.getDeltaMovement().y < -FALLING_SPEED;
+        boolean flick = airborne && (falling || Math.abs(Rotation.wrap(c.yaw() - p.getYRot())) > FLICK_ANGLE);
+        // On the ground the turn before the take-off costs as much as in the air: quicker than a nudge between clicks.
+        float speed = flick ? FLICK_TURN : airborne ? AIM_TURN : human == null ? 18f : human.aimSpeed() + 6f;
+        RotationRequest aim = RotationManager.request(this, RotationTarget.angles(c.yaw(), c.pitch()),
+                RotationManager.PRIORITY_NORMAL, speed).easing(RotationRequest.Easing.SMOOTH);
+        if (ticks - flightClickTick < CLICK_GAP) {
+            return;
         }
-        if (flightClicks == 0 && centerTicks > 0) {
-            releaseMovement();
-            InputManager.release(this, InputKey.SNEAK);
-            centerTicks = 0;
+        // Or where the camera already looks, when that click does as well: no waiting on the last degree.
+        boolean click = serverHasRotation();
+        if (click && !aim.isOnTarget(1.5f)) {
+            FlightPilot.Click now = allowed.test(p.getYRot(), p.getXRot())
+                    ? FlightPilot.good(free, n, flightMade, pos.x, pos.y, pos.z, p.getYRot(), p.getXRot(), range) : null;
+            click = now != null && now.hop() >= c.hop();
         }
-        if (Float.isNaN(flightYaw)) {
-            // The plan flew from the node's centre; from where the player really stands, find the yaw whose chain of
-            // clicks (as Hypixel resolves them) still ends over the planned landing. None: do not click into a wall.
-            flightYaw = fitFlightYaw(p, n);
-            if (Float.isNaN(flightYaw)) {
-                // Not a sign that flights fail (nothing was clicked): re-plan from here without counting it.
-                resetFlight();
-                RotationManager.cancelAll(this);
-                io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "flight skipped: no aim from here lands where planned");
-                repath("flight could not be lined up");
-                return;
-            }
-        }
-        float yaw = flightYaw;
-        RotationRequest aim = RotationManager.request(this, RotationTarget.angles(yaw, n.pitch()), RotationManager.PRIORITY_NORMAL,
-                human == null ? 18f : human.aimSpeed() + 6f).easing(RotationRequest.Easing.SMOOTH);
-        if (flightClickPos != null) {
-            if (p.position().distanceTo(flightClickPos) > 0.9) {
-                flightClickPos = null; // the server moved us
-                if (flightClicks >= n.hops()) {
-                    flightLanding = true;
-                }
-            } else if (flightTicks - flightLastClick > 12) {
-                failFlight("no teleport after the click");
+        if (!click) {
+            if (++flightAimTicks > 30) {
+                failFlight("the camera never got to the aim");
             }
             return;
         }
-        if (flightTicks >= 3 && flightTicks - flightLastClick >= 2 && aim.isOnTarget(flightClicks == 0 ? 1.5f : 3f)
-                && serverHasRotation()) {
-            InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
-            flightClicks++;
-            flightLastClick = flightTicks;
-            flightClickPos = p.position();
+        double[] look = Transmission.dir(p.getYRot(), p.getXRot());
+        if (flightLastLook != null) {
+            TravelPace.hop(ticks - flightClickTick, TravelClock.bend(TravelClock.angle(flightLastLook, look)));
+        }
+        BONUS.click(ticks, stats(p).speed());
+        InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
+        flightLastLook = look;
+        flightClickTick = ticks;
+        flightClickPos = pos;
+        flightClickRise = p.onGround() ? 0 : p.getDeltaMovement().y;
+        flightClick = FlightPilot.clicked(free, n, flightMade, pos.x, pos.y, pos.z, p.getYRot(), p.getXRot(), range);
+        flightClickYaw = p.getYRot();
+        flightClickPitch = p.getXRot();
+        flightAimTicks = 0;
+        flightAim = null;
+        teleportClicks++;
+        if (attempt != null) {
+            attempt.count("teleport");
+        }
+        if (++flightClicks > n.hops() + 6) {
+            failFlight("more clicks than planned and still not there");
         }
     }
 
-    /** Yaw offsets tried, in order, to fit a flight from the player's real position. */
-    private static final float[] YAW_FIT = {0, 1.5f, -1.5f, 3, -3, 5, -5, 7.5f, -7.5f, 10, -10};
-    /** The yaw this flight is flown with, or NaN until fitted. */
-    private float flightYaw = Float.NaN;
-
-    private float fitFlightYaw(LocalPlayer p, PathNode n) {
-        Transmission.Free free = Transmission.Free.of(p.level());
-        double range = settings.flightRange > 0 ? settings.flightRange : (item != null ? item.instantRange() : 8);
-        for (float off : YAW_FIT) {
-            float yaw = n.yaw() + off;
-            int[][] c = Transmission.chain(free, p.getX(), p.getY(), p.getZ(), yaw, n.pitch(), range, n.hops());
-            if (c.length < n.hops()) {
-                continue;
-            }
-            int[] last = c[c.length - 1];
-            double dx = last[0] - n.x();
-            double dz = last[2] - n.z();
-            if (dx * dx + dz * dz <= 2.25 && last[1] >= n.y()) {
-                return yaw;
-            }
+    /** Whether the flight still has to wait for its mana, on the ground; plans again when that takes too long. */
+    private boolean waitingForMana(LocalPlayer p, PathNode n) {
+        int spendable = ManaTracker.spendable();
+        boolean empty = ManaTracker.recentlyEmpty(2_000);
+        if (spendable < 0 && !empty) {
+            return false;
         }
-        return Float.NaN;
+        double perTick = ManaModel.regen() / 20;
+        double left = Math.max(1, n.hops() - flightMade);
+        double need = flightClicks > 0 ? hopMana() : left * hopMana() - (left - 1) * perTick * settings.hopTicks;
+        if (!empty && spendable >= need + settings.manaReserve) {
+            return false;
+        }
+        double patience = MANA_PATIENCE + (perTick <= 0 ? 0 : hopMana() * left / perTick);
+        if (p.onGround() && (flightClicks > 0 || flightTicks > patience)) {
+            resetFlight();
+            replan("low on mana");
+        }
+        return true;
+    }
+
+    /** No click gets on: wait out a fall, jump when that helps, else plan again from here. */
+    private void noClick(LocalPlayer p, PathNode n, Transmission.Free free, int range,
+                         java.util.function.BiPredicate<Float, Float> allowed, boolean airborne) {
+        if (airborne) {
+            return; // look again on the way down, and from the floor
+        }
+        Vec3 pos = p.position();
+        if (ticks - flightJumpTick > 20 && FlightPilot.next(free, n, flightMade, pos.x, pos.y + FlightPilot.JUMP_HEIGHT, pos.z,
+                p.getYRot(), p.getXRot(), range, allowed) != null) {
+            flightJumpTick = ticks;
+            InputManager.click(this, InputKey.JUMP);
+            return;
+        }
+        if (++flightNoClick > 3) {
+            failFlight("no click from here gets on");
+        }
+    }
+
+    /**
+     * On the flight's floor a few blocks from the planned spot, with a straight walk to where the path goes on: as good as
+     * landed. Clicking on for the exact spot meant turning round and teleporting back up over it.
+     */
+    private boolean besideLanding(LocalPlayer p, PathNode n) {
+        if (index + 1 >= path.size() || path.get(index + 1).move() != PathNode.Move.WALK) {
+            return false;
+        }
+        PathNode next = path.get(index + 1);
+        int feet = (int) Math.floor(p.getY() + 0.01);
+        Vec3 to = new Vec3(next.x() + 0.5, next.y(), next.z() + 0.5);
+        return Math.abs(feet - n.y()) <= 1 && Math.hypot(p.getX() - n.x() - 0.5, p.getZ() - n.z() - 0.5) <= BESIDE_LANDING
+                && WalkSteer.clearSlope(p.level(), p.position(), feet, to, next.y(), stats(p).stepHeight());
+    }
+
+    /** On the planned floor: the walk goes on from there. */
+    private void landed() {
+        RotationManager.cancelAll(this);
+        resetFlight();
+        flightFailures = 0;
+        index++;
+        progress.reset();
+        walk.reset();
     }
 
     private void failFlight(String why) {
         flightFailures++;
         resetFlight();
         RotationManager.cancelAll(this);
-        io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "flight failed: " + why);
-        if (flightFailures >= MAX_FLIGHT_FAILURES) {
-            settings.flight(0, 0);
-        }
         repath("flight failed (" + why + ")");
+    }
+
+    // --- how long it took ------------------------------------------------------------------------
+
+    /** Ticks the first plan was to take (-1 = no figure), the part on foot of the plan being walked, and when each began. */
+    private double planTicks = -1;
+    private double planRun;
+    private int planAt;
+    private int firstPlanAt = -1;
+    private int replans;
+    private int teleportClicks;
+    private boolean paused;
+
+    private void planned(PathResult r) {
+        planRun = r.run();
+        planAt = ticks;
+        if (firstPlanAt < 0) {
+            firstPlanAt = ticks;
+            planTicks = r.ticks() > 0 ? r.ticks() : -1;
+        }
+        if (r.ticks() > 0) {
+            io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT,
+                    "plan: %.0f ticks, %d hops (%d ms search)", r.ticks(), r.hops(), r.millis()));
+        }
+    }
+
+    /** Predicted and real time into the walk's record; a walk made as planned, on foot, adjusts {@link TravelPace}. */
+    private void recordPace(State end) {
+        if (end != State.ARRIVED || planTicks <= 0) {
+            return;
+        }
+        attempt.count("predicted_ms", (int) Math.round(planTicks * 50));
+        attempt.count("walked_ms", (ticks - firstPlanAt) * 50);
+        attempt.count("hop_ticks_x10", (int) Math.round(TravelPace.hopTicks() * 10));
+        attempt.count("run_allowance_x100", (int) Math.round(TravelPace.runAllowance() * 100));
+        if (teleportClicks == 0 && repaths == 0 && replans == 0 && !paused && settings.dig == null) {
+            TravelPace.run(ticks - planAt, planRun);
+        }
     }
 
     /** Take the item, sneak for Etherwarp, aim at the landing, verify the aim, click, then wait for the server to move us. */
@@ -1803,6 +1400,10 @@ public final class PathExecutor {
         }
         InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
         clickedAt = hopTicks;
+        teleportClicks++;
+        if (!ether) {
+            BONUS.click(ticks, stats(p).speed());
+        }
     }
 
     /**
@@ -1855,20 +1456,36 @@ public final class PathExecutor {
         if (human == null) {
             human = new HumanLook(seed);
         }
-        // Players look a little down the way they go; up before a climb, further down before a drop.
+        // Players look about level where they go, a little up before a climb and a little down before a drop.
         float pitch = switch (target.move()) {
             case ASCEND, GAP_JUMP -> -6f;
-            case DESCEND -> 32f;
-            default -> 14f;
+            case DESCEND -> 16f;
+            default -> 5f;
         };
-        PathNode last = path.get(path.size() - 1);
-        double toEnd = p.position().distanceTo(last.center());
-        if (toEnd < 3.5) {
-            pitch = Rotation.between(p.getEyePosition(), last.center()).pitch(); // eyes on the destination
+        float yaw = desiredYaw;
+        Vec3 seen = watch == null || precise ? null : watch.get();
+        if (seen != null && seen.distanceTo(p.getEyePosition()) < WATCH_FROM) {
+            Rotation r = Rotation.between(p.getEyePosition(), seen);
+            if (Math.abs(Rotation.wrap(r.yaw() - desiredYaw)) < WATCH_MAX_OFF) {
+                yaw = r.yaw();
+                pitch = r.pitch();
+            }
         }
-        float[] a = human.update(desiredYaw, pitch, precise);
+        float[] a = human.update(yaw, pitch, precise);
+        float off = (float) Math.hypot(Rotation.wrap(a[0] - p.getYRot()), a[1] - p.getXRot());
         RotationManager.request(this, RotationTarget.angles(a[0], a[1]), RotationManager.PRIORITY_PATH,
-                precise ? rotationSpeed : human.saccadeSpeed()).easing(RotationRequest.Easing.SMOOTH);
+                precise ? rotationSpeed : human.turnSpeed(off)).easing(RotationRequest.Easing.SMOOTH);
+    }
+
+    /** From this close (blocks) the camera is on what the walk is about, unless that is this far off the way (degrees). */
+    private static final double WATCH_FROM = 12;
+    private static final float WATCH_MAX_OFF = 40f;
+    private java.util.function.Supplier<Vec3> watch;
+
+    /** Where to look for the last stretch of the walk (the mob it goes to); null from it: along the way as usual. */
+    public PathExecutor watch(java.util.function.Supplier<Vec3> point) {
+        this.watch = point;
+        return this;
     }
 
     /** Distance along the path (blocks) within which the camera already turns to an upcoming teleport's aim. */
@@ -1896,8 +1513,9 @@ public final class PathExecutor {
      * along the path is left in {@link #flightAlong}.
      */
     private PathNode flightAhead(Vec3 pos) {
-        double along = Math.hypot(path.get(index).center().x - pos.x, path.get(index).center().z - pos.z);
-        for (int j = index + 1; j < path.size() && along <= FLIGHT_TURN_AHEAD; j++) {
+        int from = WalkSteer.ahead(pos, path, index);
+        double along = Math.hypot(path.get(from).center().x - pos.x, path.get(from).center().z - pos.z);
+        for (int j = from + 1; j < path.size() && along <= FLIGHT_TURN_AHEAD; j++) {
             PathNode n = path.get(j);
             if (n.move() == PathNode.Move.FLIGHT) {
                 flightAlong = along;
@@ -1910,14 +1528,13 @@ public final class PathExecutor {
     }
 
     /** The player's speed as the server set it, without the sprint bonus, Jump Boost level (0 = none) and step height. */
-    static MoveSim.Stats stats(LocalPlayer p) {
+    public static MoveSim.Stats stats(LocalPlayer p) {
         double speed = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
         if (p.isSprinting()) {
             speed /= 1.3; // the sprint modifier multiplies the total
         }
         var jump = p.getEffect(net.minecraft.world.effect.MobEffects.JUMP_BOOST);
-        return new MoveSim.Stats(speed, jump == null || !AreaRules.jumpBoostWorks() ? 0 : jump.getAmplifier() + 1,
-                p.maxUpStep());
+        return new MoveSim.Stats(speed, jump == null || !AreaRules.jumpBoostWorks() ? 0 : jump.getAmplifier() + 1, p.maxUpStep());
     }
 
     private static WalkSteer.Body body(LocalPlayer p) {
@@ -1935,8 +1552,9 @@ public final class PathExecutor {
         if (flight != null) {
             // A teleport is a few steps away: turn toward where it will be aimed now and walk onto the launch spot
             // with the keys, instead of facing the walking direction and turning back at the spot.
+            float off = (float) Math.hypot(Rotation.wrap(flight.yaw() - p.getYRot()), flight.pitch() - p.getXRot());
             RotationManager.request(this, RotationTarget.angles(flight.yaw(), flight.pitch()), RotationManager.PRIORITY_PATH,
-                    human == null ? rotationSpeed : human.saccadeSpeed()).easing(RotationRequest.Easing.SMOOTH);
+                    human == null ? rotationSpeed : human.turnSpeed(off)).easing(RotationRequest.Easing.SMOOTH);
         } else if (faceMovement && step.distance() > 0.2) {
             look(p, target, step.cameraYaw(), step.precise());
         }
@@ -2003,9 +1621,13 @@ public final class PathExecutor {
             pts.add(mc.player.position().add(0, 0.1, 0));
         }
         for (int i = index; i < path.size(); i++) {
+            List<PathNode.Hop> via = path.get(i).via();
+            for (int k = i == flightIndex ? flightMade : 0; k < via.size(); k++) {
+                pts.add(new Vec3(via.get(k).x() + 0.5, via.get(k).y() + 0.1, via.get(k).z() + 0.5));
+            }
             pts.add(path.get(i).center().add(0, 0.1, 0));
         }
-        Render3D.polyline(pts, pathColor, true);
+        Render3D.polyline(io.github.bogdanvelicu.kelpie.util.render.SmoothLine.of(pts), pathColor, true);
         PathNode end = path.get(path.size() - 1);
         Render3D.blockBox(end.pos(), 0xFF55FF55, 0x3055FF55, true);
     }
@@ -2042,14 +1664,6 @@ public final class PathExecutor {
         if (mend != null) {
             mend.cancel(false);
             mend = null;
-        }
-        if (lineSearch != null) {
-            lineSearch.cancel(false);
-            lineSearch = null;
-        }
-        if (groundLine != null) {
-            groundLine.cancel(false);
-            groundLine = null;
         }
         InputManager.releaseAll(this);
         RotationManager.cancelAll(this);

@@ -36,6 +36,7 @@ public final class WalkArea {
         PathSettings s = new PathSettings().allowWater(false);
         if (mc.player != null) {
             s.stepHeight(mc.player.maxUpStep());
+            s.runSpeed(PathExecutor.sprintSpeed(mc.player)); // a jump costs a fast player more of a run
         }
         return new WalkArea(snap, s, home, radius);
     }

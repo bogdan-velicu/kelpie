@@ -57,7 +57,13 @@ public final class Actuation {
 
     /** Called from {@code ClientTickEvents.END_CLIENT_TICK}, after modules ticked. */
     public static void endTick() {
-        RotationManager.tick();
+        if (held) {
+            RotationManager.reset(); // macros ask again every tick; none is carried out until the hold ends
+        } else if (ScreenPolicy.paused()) {
+            RotationManager.pause(); // nobody turns with their inventory open
+        } else {
+            RotationManager.tick();
+        }
         BlockScanner.tick();
     }
 
@@ -83,6 +89,27 @@ public final class Actuation {
             }
         }
         return false;
+    }
+
+    private static boolean held;
+
+    /** Pauses everything that plays for the player, as an open inventory does, and holds the view still. */
+    public static void hold(boolean hold) {
+        held = hold;
+    }
+
+    public static boolean held() {
+        return held;
+    }
+
+    /** Switches off every module that has control of the player, except {@code asking}, and ends all walks, keys and turns. */
+    public static void stopAll(Module asking, String reason) {
+        for (Module m = ModuleManager.inControl(asking); m != null; m = ModuleManager.inControl(asking)) {
+            m.setEnabled(false);
+        }
+        PathExecutor.resetAll(reason);
+        InputManager.resetAll(reason);
+        RotationManager.reset();
     }
 
     private static void onWorldChange(String reason) {

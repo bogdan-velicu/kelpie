@@ -1,7 +1,7 @@
 package io.github.bogdanvelicu.kelpie.util.hypixel;
 
 import io.github.bogdanvelicu.kelpie.Kelpie;
-import io.github.bogdanvelicu.kelpie.util.path.Approach;
+import io.github.bogdanvelicu.kelpie.util.path.BlockSnapshot;
 import io.github.bogdanvelicu.kelpie.util.path.BlockClass;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -150,7 +150,7 @@ public final class ZoneMap {
      * The zone of block x, y, z: the nearest known cell, counting steps through cells with open space (the start cell
      * always counts, so a block in a wall finds the cave it faces). Null when none is within {@link #MAX_STEPS}.
      */
-    public synchronized Found zoneAt(Approach.Blocks w, int x, int y, int z, int tick) {
+    public synchronized Found zoneAt(BlockSnapshot.Lookup w, int x, int y, int z, int tick) {
         long start = cellOf(x, y, z);
         if (tick - cachedAt > 0 && changedAt >= cachedAt) {
             cache.clear(); // the map changed since the cache was filled
@@ -167,7 +167,7 @@ public final class ZoneMap {
     }
 
     /** Breadth-first through open cells: {@code steps << 8 | zone} of the nearest known cell, or -1. */
-    private int search(Approach.Blocks w, long start) {
+    private int search(BlockSnapshot.Lookup w, long start) {
         byte here = cells.get(start);
         if (here >= 0) {
             return here;
@@ -205,7 +205,7 @@ public final class ZoneMap {
     }
 
     /** Whether the cell at nx, ny, nz has open space: some passable block in it (unloaded counts as solid). */
-    private static boolean open(Approach.Blocks w, int nx, int ny, int nz) {
+    private static boolean open(BlockSnapshot.Lookup w, int nx, int ny, int nz) {
         for (int dx = 0; dx < CELL; dx++) {
             for (int dy = 0; dy < CELL; dy++) {
                 for (int dz = 0; dz < CELL; dz++) {

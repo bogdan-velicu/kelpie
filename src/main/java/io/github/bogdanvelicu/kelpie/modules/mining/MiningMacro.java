@@ -6,7 +6,7 @@ import net.minecraft.core.Direction;
 import io.github.bogdanvelicu.kelpie.modules.mining.commissions.CommissionMacroBase;
 import io.github.bogdanvelicu.kelpie.util.path.TeleportItem;
 import io.github.bogdanvelicu.kelpie.util.path.PathSettings;
-import io.github.bogdanvelicu.kelpie.modules.common.TravelMode;
+import io.github.bogdanvelicu.kelpie.modules.common.Travel;
 import io.github.bogdanvelicu.kelpie.config.KeybindManager;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.MacroModule;
@@ -145,12 +145,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     private final StringListSetting routeName = strings("Route Name", "The route to walk (/kelpie routes list shows yours).")
             .visibleWhen(routeMode::isEnabled);
 
-    private final ModeSetting travelMode = mode("Travel Mode",
-            "How to get from waypoint to waypoint, on the Return Route too. Walk: on foot. AOTV: Direct: teleports straight "
-                    + "toward the waypoint through open air, and walks where that isn't possible and the last few blocks. "
-                    + "AOTV: Ground Route: walks and teleports along the way.",
-            new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND}, 0)
-            .visibleWhen(this::usesRoutes);
+    private final BooleanSetting allowTeleporting = shared(SharedSettings.ALLOW_TELEPORTING);
 
     private final NumberSetting manaReserve = shared(SharedSettings.MANA_RESERVE);
 
@@ -293,7 +288,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
     }
 
     private PathSettings travel() {
-        return TravelMode.settings(travelMode.getSelected(), manaReserve.getInt());
+        return Travel.settings(allowTeleporting.isEnabled(), manaReserve.getInt());
     }
 
     // ------------------------------------------------------------------ lifecycle
@@ -332,7 +327,7 @@ public class MiningMacro extends MacroModule<MiningMacro.State> {
                 stop("§cRoute Name doesn't name a saved route with waypoints. /kelpie routes list shows yours.");
                 return;
             }
-            if (TravelMode.teleports(travelMode.getSelected()) && TeleportItem.find() == null) {
+            if (allowTeleporting.isEnabled() && TeleportItem.find() == null) {
                 say("§eNo Aspect of the End or Void on your hotbar, so the route is walked.");
             }
         } else {

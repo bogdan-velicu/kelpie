@@ -5,8 +5,24 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- Voidgloom Macro: plays Voidgloom Seraph quests in the Void Sepulture, from the Endermen to the boss and on to the next
+  quest. Played at tier IV; [what it goes by](docs/VOIDGLOOM.md).
+- Macros fight with bows as well: Mob Farm and the commission macro shoot from a distance, aim ahead of a moving mob, step
+  back when it gets close, and say so when the arrows run out or the bow does nothing to Endermen.
+
 ### Changed
 
+- The Weapon Slot settings are gone. Macros fight with the weapon you hold when you start them, else the one you last fought
+  with if it is on your hotbar, and say which. Hold your weapon once: an old slot is not carried over.
+- One travel planner instead of the four Travel Modes. It works out what is fastest in seconds at your own speed: running,
+  teleporting with an Aspect of the End or Void, or running to an edge, flying across and running on. One switch, Allow
+  Teleporting, replaces Travel Mode for every macro; it is off if you had Walk everywhere, otherwise on. The Mining Macro's
+  routes therefore teleport too, unless you switch it off.
+- Mob Farm's mobs are a list: tick or untick each one, remove it with the ×, add more with the field and its + button.
+- Macros leave a mob alone that another player is hunting with a Huntaxe.
+- The camera stands still while your inventory or a menu is open, like walking and clicking, and turns on once you close it.
 - Fewer settings. Turn Time, Mana Reserve and the experiments' Click Delay have one value for every macro that uses them; the
   highest of your old ones is kept. Block reach is read from the game, and a Blue Cheese drill on the hotbar is always used for
   the pickaxe ability. Gone, with a fixed value: Give Up After, Pickobulus Min Ore, Titanium Radius, the commission macro's
@@ -17,11 +33,17 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 - Mob Farm goes for the mob with the shortest way on foot instead of the nearest through walls and floors, changes to one
   that is clearly nearer, and walks one floor at a time. It counts only the mobs you killed, not those of others.
 - Walking keeps to the middle of corridors and tunnels and rounds corners with some room, instead of running along the walls.
+- Mob Farm rather goes for a mob ahead than turns round for one behind, and only for mobs a player could know of.
+- Routes climb and jump only where that is really quicker, so a fast player walks round a pillar instead of over it.
 
 ### Fixed
 
 - A walk that cut a corner no longer turns back to it when a block edge is in the way.
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
+- The camera moves smoothly while a macro turns it: it is drawn on every frame instead of jumping twenty times a second.
+- Macros look about level while walking and at a mob's eye level when fighting, instead of at the ground and its feet.
+- Walking down slabs and stairs is one straight run, without zigzag or braking at every half block.
+- A flight that fell below its plan no longer teleports back and forth between two spots until the mana is gone.
 
 ## [0.1.0] - 2026-12-22
 

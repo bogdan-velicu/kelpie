@@ -1,6 +1,6 @@
 package io.github.bogdanvelicu.kelpie.modules.mining.commissions;
 
-import io.github.bogdanvelicu.kelpie.modules.common.TravelMode;
+import io.github.bogdanvelicu.kelpie.modules.common.Travel;
 import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
@@ -14,6 +14,8 @@ import io.github.bogdanvelicu.kelpie.modules.mining.MiningBlocks;
 import io.github.bogdanvelicu.kelpie.modules.mining.PickaxeAbility;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.modules.common.Engage;
+import io.github.bogdanvelicu.kelpie.modules.common.Weapon;
+import io.github.bogdanvelicu.kelpie.modules.common.WeaponChoice;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
 import io.github.bogdanvelicu.kelpie.util.game.EntityUtil;
 import io.github.bogdanvelicu.kelpie.util.container.ContainerUtil;
@@ -210,6 +212,7 @@ public abstract class CommissionMacroBase extends Module {
     /** How close to an Emissary's spot the walk ends (it stands on its own block, often behind a counter). */
     static final int EMISSARY_STAND = 2;
     private int toolSlot;
+    private final WeaponChoice weapons = new WeaponChoice(this::say);
     private Entity mob;
     /** Reaching and hitting the hunted mob. */
     private Engage engage;
@@ -290,8 +293,6 @@ public abstract class CommissionMacroBase extends Module {
     }
 
     protected abstract boolean sneak();
-
-    protected abstract int weaponSlot();
 
     /** Hit Each Mob Once: leave a mob after one hit. */
     protected boolean oneTap() {
@@ -385,6 +386,7 @@ public abstract class CommissionMacroBase extends Module {
             return;
         }
         CommissionsMacro sh = shared();
+        weapons.pick(); // what is held now, before the mining tool is
         toolSlot = MiningCommon.toolSlot();
         int[] move = MiningCommon.upgrade();
         if (move != null) {
@@ -1052,7 +1054,7 @@ public abstract class CommissionMacroBase extends Module {
         if (walker != null && task.mining()) {
             // On the way somewhere (it may teleport, with the AOTV in hand): no mining, and the hand is the walker's.
             miner.stop();
-        } else if (toolSlot >= 0 && task.mining() && InputManager.selectedHotbar() != toolSlot && !ability.swapping()) {
+        } else if (toolSlot >= 0 && goblin == null && task.mining() && InputManager.selectedHotbar() != toolSlot && !ability.swapping()) {
             InputManager.selectHotbar(toolSlot);
         }
         if (task.mining()) {
@@ -1158,14 +1160,19 @@ public abstract class CommissionMacroBase extends Module {
             DebugLog.log("commissions", "chasing " + goblin.getName().getString() + " from " + goblinHome.toShortString());
         }
         Render3D.entityBox(goblin, 0xFFFFAA00, true);
+        Weapon weapon = weapons.hold(); // none: with the mining tool in hand
         if (goblinEngage == null || goblinEngage.target() != goblin) {
             if (goblinEngage != null) {
                 goblinEngage.cancel();
             }
             cancelChase();
-            goblinEngage = new Engage(this, goblin, Engage.Kind.ATTACK, 20f, 4);
+            goblinEngage = Engage.fight(this, goblin, weapon, 20f, 4);
         }
-        if (goblinEngage.tick(p) == Engage.Status.UNREACHABLE) {
+        Engage.Status st = goblinEngage.tick(p);
+        if (goblinEngage.problem() != null) {
+            warnOnce("§e" + goblinEngage.problem());
+        }
+        if (st != Engage.Status.MOVING && st != Engage.Status.AIMING) {
             DebugLog.log("commissions", "can't get to where the goblin can be hit; leaving it");
             skippedGoblins.add(goblin.getId());
             dropGoblin();
@@ -1277,7 +1284,7 @@ public abstract class CommissionMacroBase extends Module {
     /** Movement rules for travel (to the area, a hunt spot, an Emissary): teleports per the shared config. */
     protected PathSettings travel() {
         CommissionsMacro sh = shared();
-        return sh == null ? TravelMode.settings(TravelMode.AERIAL, 0) : sh.travel();
+        return sh == null ? Travel.settings() : sh.travel();
     }
 
     /**
@@ -1562,15 +1569,17 @@ public abstract class CommissionMacroBase extends Module {
         return "Glacite Walker".equals(mob);
     }
 
-    /** The hotbar slot to hit {@code mob} with: the mining tool for {@link #needsMiningTool} mobs, else the weapon. */
-    private int huntSlot(String mob) {
-        if (needsMiningTool(mob)) {
-            int tool = toolSlot >= 0 ? toolSlot : MiningCommon.toolSlot();
-            if (tool >= 0) {
-                return tool;
-            }
-        }
-        return weaponSlot();
+    /** The mining tool's slot for {@link #needsMiningTool} mobs, else -1: they are fought with the weapon. */
+    private int huntTool(String mob) {
+        return !needsMiningTool(mob) ? -1 : toolSlot >= 0 ? toolSlot : MiningCommon.toolSlot();
+    }
+
+    /** Leaves the current hunt's commission for the rest of the run, saying why. */
+    private void skipHunt(String why) {
+        say("§e" + why + " Skipping " + task.commission() + ".");
+        skippedTasks.add(task.commission());
+        stopMotion();
+        set(State.CHOOSING);
     }
 
     private void cancelEngage() {
@@ -1649,9 +1658,13 @@ public abstract class CommissionMacroBase extends Module {
             cancelEngage();
         }
         Render3D.entityBox(mob, 0xFFFF5555, true);
-        int slot = huntSlot(task.mob());
-        if (slot >= 0 && InputManager.selectedHotbar() != slot) {
-            InputManager.selectHotbar(slot);
+        int tool = huntTool(task.mob());
+        Weapon weapon = tool >= 0 ? null : weapons.hold();
+        if (tool >= 0) {
+            InputManager.selectHotbar(tool);
+        } else if (weapon == null) {
+            skipHunt("No weapon on the hotbar: hold the one you fight with when you start.");
+            return;
         }
         if (walker != null) {
             walker.cancel(); // the walk to the mobs' area: the engage walks from here
@@ -1659,9 +1672,13 @@ public abstract class CommissionMacroBase extends Module {
         }
         if (engage == null || engage.target() != mob) {
             cancelEngage();
-            engage = new Engage(this, mob, Engage.Kind.ATTACK, 20f, 4);
+            engage = Engage.fight(this, mob, weapon, 20f, 4);
         }
         Engage.Status st = engage.tick(p);
+        if (engage.problem() != null) {
+            skipHunt(engage.problem());
+            return;
+        }
         if (st == Engage.Status.MOVING && timer % 10 == 0) {
             // On the way to one, another may have come much closer (one walked past, one stepped out from behind a
             // wall): take that one instead of walking by it (players hit what is in front of them).
@@ -1692,7 +1709,7 @@ public abstract class CommissionMacroBase extends Module {
             mob = null;
             return;
         }
-        if (engage.clicked()) {
+        if (engage.landed()) {
             hits++;
             if (oneTap()) {
                 tapped.add(mob.getId());

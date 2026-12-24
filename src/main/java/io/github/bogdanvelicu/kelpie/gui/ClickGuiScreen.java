@@ -110,16 +110,7 @@ public class ClickGuiScreen extends Screen {
         return LIST_INPUTS.computeIfAbsent(key, k -> {
             TextField f = new TextField(64);
             f.onSubmit(s -> {
-                String v = s.trim();
-                if (!v.isEmpty()) {
-                    List<String> copy = new ArrayList<>(setting.get());
-                    for (String part : v.split(",")) {
-                        if (!part.isBlank() && !setting.contains(part.trim())) {
-                            copy.add(part.trim());
-                        }
-                    }
-                    setting.set(copy);
-                }
+                setting.add(s);
                 f.setSilently("");
             });
             return f;

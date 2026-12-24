@@ -25,10 +25,9 @@ import java.util.function.BooleanSupplier;
  * 4 neighbours, or a diagonal one when both side cells are clear (no corner cutting); <b>ascend</b> one
  * block (a jump; needs headroom above the current node); <b>descend</b> up to {@link PathSettings#maxFall}
  * blocks; <b>gap-jump</b> a one-block hole to the same level; and swim up/down in water. A rise of at most
- * {@link PathSettings#stepHeight} (onto a slab, a stair from its low side, or a whole block with an Autostep Talisman) is a <b>step</b>, walked without jumping; jumps cost their air time
- * (long with Jump Boost). With {@link PathSettings#flightRange} set, a <b>flight</b> chains Instant Transmission
- * hops in one of 16 directions at a few pitches from a standing node and falls onto the floor below where it ends;
- * it costs its hops, their mana ({@link PathSettings#manaWeight}) and the fall. Water, lava and
+ * {@link PathSettings#stepHeight} (onto a slab, a stair from its low side, or a whole block with an Autostep Talisman) is a <b>step</b>, walked without jumping; jumps, climbs and
+ * drops cost what they really take ({@link TravelClock}): a fast player goes a long way round before climbing. With {@link PathSettings#flightRange} set, {@link TravelPlanner} plans running and
+ * teleporting together and takes this search's way on foot when that is as fast. Water, lava and
  * danger blocks add cost (lava is forbidden unless allowed). Ladders, vines, doors that need opening,
  * parkour beyond one-block gaps, and block breaking/placing are not modelled.
  *
@@ -80,7 +79,7 @@ public final class Pathfinder {
             }
             PathResult r;
             try {
-                r = search(snap, start, fixed, s, future::isCancelled, t0);
+                r = TravelPlanner.plan(snap, start, fixed, s, future::isCancelled, t0);
             } catch (Throwable t) {
                 Kelpie.LOGGER.error("Pathfinder search failed", t);
                 r = PathResult.failed("error: " + t, 0, (System.nanoTime() - t0) / 1_000_000);
@@ -103,7 +102,19 @@ public final class Pathfinder {
         if (snap == null) {
             return PathResult.failed("no world", 0, 0);
         }
-        return search(snap, start, goal.forSearch(), s, () -> false, t0);
+        return TravelPlanner.plan(snap, start, goal.forSearch(), s, () -> false, t0);
+    }
+
+    /** Whether {@link #playerStart} is a place to walk from: on something, in water, or with a floor close below. */
+    static boolean floorKnown() {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        BlockPos at = playerStart();
+        if (p == null || at == null || p.onGround() || p.isInWater() || p.onClimbable()) {
+            return true;
+        }
+        int flags = BlockClass.of(mc.level.getBlockState(at.below()));
+        return BlockClass.has(flags, BlockClass.STANDABLE) || BlockClass.has(flags, BlockClass.WATER);
     }
 
     /**
@@ -143,6 +154,9 @@ public final class Pathfinder {
         Area a = area(start, hint, s);
         double dist = Math.hypot(hint.getX() - start.getX(), hint.getZ() - start.getZ());
         int vm = Math.max(Math.max(s.verticalMargin, Math.max(s.maxFall, s.maxJump) + 3), Math.min(64, (int) (dist / 4)));
+        if (s.flightRange > 0) {
+            vm = Math.max(vm, 3 * s.flightRange); // room to climb over what is in the way, and to fall
+        }
         int minY = Math.min(start.getY(), hint.getY()) - vm;
         int maxY = Math.max(start.getY(), hint.getY()) + vm;
         return BlockSnapshot.capture(level, a.minX(), minY, a.minZ(), a.maxX(), maxY, a.maxZ(), s.memory);
@@ -172,9 +186,6 @@ public final class Pathfinder {
         double h;
         Node parent;
         PathNode.Move move = PathNode.Move.START;
-        float yaw;
-        float pitch;
-        int hops;
         boolean closed;
 
         Node(int x, int y, int z) {
@@ -190,7 +201,10 @@ public final class Pathfinder {
     /** The A* core; pure function of the snapshot. */
     static PathResult search(BlockSnapshot snap, BlockPos start, Goal goal, PathSettings s,
                              BooleanSupplier cancelled, long t0) {
-        Grid grid = new Grid(snap, s);
+        return search(new Grid(snap, s), start, goal, s, cancelled, t0);
+    }
+
+    static PathResult search(Grid grid, BlockPos start, Goal goal, PathSettings s, BooleanSupplier cancelled, long t0) {
         Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
         PriorityQueue<Open> open = new PriorityQueue<>((a, b) -> {
             int c = Double.compare(a.f, b.f);
@@ -251,9 +265,6 @@ public final class Pathfinder {
                     m.g = g;
                     m.parent = n;
                     m.move = e.move;
-                    m.yaw = e.yaw;
-                    m.pitch = e.pitch;
-                    m.hops = e.hops;
                     open.add(new Open(m, g + m.h * s.heuristicWeight, g));
                 }
             }
@@ -272,7 +283,7 @@ public final class Pathfinder {
 
     /**
      * The route with its zigzags pulled straight: from each kept point, the in-between walk points are dropped up to
-     * the farthest one on the same level that a straight line reaches over walkable ground the whole player's width
+     * the farthest one that a straight line reaches over walkable, level or gently sloping ground the whole player's width
      * (no fluids, no gaps), and only where that line costs no more than the walk it replaces: a line pulled tight around
      * a bend would run along its inner wall. A block grid gives staircase diagonals and small detours; players walk
      * straight lines.
@@ -287,20 +298,108 @@ public final class Pathfinder {
         while (i < path.size() - 1) {
             PathNode a = path.get(i);
             int best = i + 1;
+            List<PathNode> slope = null; // the straight way to it when it is on another level
+            int levels = 0; // changes of level on the walk from a to path[k]
             double walked = 0; // cost of the walk from a to path[k] as it is
             for (int k = i + 1; k < Math.min(path.size(), i + STRAIGHTEN_AHEAD); k++) {
                 PathNode b = path.get(k);
-                if ((b.move() != PathNode.Move.WALK && b.move() != PathNode.Move.DIAGONAL) || b.y() != a.y()) {
+                if (!WalkSteer.walkLike(path, k)) {
                     break;
                 }
                 walked += g.lineCost(path.get(k - 1), b);
-                if (k > i + 1 && straight(g, a, b) && g.lineCost(a, b) <= walked + STRAIGHTEN_SLACK) {
-                    best = k;
+                levels += b.y() == path.get(k - 1).y() ? 0 : 1;
+                if (levels == 0) {
+                    if (k > i + 1 && straight(g, a, b) && g.lineCost(a, b) <= walked + STRAIGHTEN_SLACK) {
+                        best = k;
+                    }
+                } else if (k > i + 1) {
+                    List<PathNode> way = slope(g, a, b, levels, walked + STRAIGHTEN_SLACK);
+                    if (way != null) {
+                        best = k;
+                        slope = way;
+                    }
                 }
+            }
+            if (slope != null) {
+                out.addAll(slope);
+                i = best;
+                continue;
             }
             PathNode b = path.get(best);
             out.add(best > i + 1 ? new PathNode(b.x(), b.y(), b.z(), PathNode.Move.WALK) : b);
             i = best;
+        }
+        return out;
+    }
+
+    /**
+     * The straight walk from {@code a} to {@code b} over ground that rises or falls a level at a time, as nodes on that
+     * line before and after each change of level (without {@code a}), or null: when the whole width of the player does
+     * not have ground there, it changes level more than {@code levels} times, or costs more than {@code most}.
+     */
+    static List<PathNode> slope(Grid g, PathNode a, PathNode b, int levels, double most) {
+        double dx = b.x() - a.x();
+        double dz = b.z() - a.z();
+        double len = Math.hypot(dx, dz);
+        if (len < 1e-6 || len > most) {
+            return null;
+        }
+        List<PathNode> out = new ArrayList<>();
+        int px = a.x();
+        int py = a.y();
+        int pz = a.z();
+        int changes = 0;
+        double cost = 0;
+        double step = 0.2;
+        for (double t = step; t < len + step; t += step) {
+            double at = Math.min(t, len);
+            double cx = a.x() + 0.5 + dx * at / len;
+            double cz = a.z() + 0.5 + dz * at / len;
+            int x = (int) Math.floor(cx);
+            int z = (int) Math.floor(cz);
+            int y = py;
+            if (x != px || z != pz) {
+                y = g.level(px, py, pz, x, z);
+                if (y == Integer.MIN_VALUE) {
+                    return null;
+                }
+                if (y != py) {
+                    if (++changes > levels) {
+                        return null;
+                    }
+                    if (px != a.x() || pz != a.z()) {
+                        out.add(new PathNode(px, py, pz, PathNode.Move.WALK));
+                    }
+                    out.add(new PathNode(x, y, z, y > py ? PathNode.Move.STEP : PathNode.Move.DESCEND));
+                }
+            }
+            for (int side = -1; side <= 1; side += 2) {
+                int sx = (int) Math.floor(cx + dz / len * 0.3 * side);
+                int sz = (int) Math.floor(cz - dx / len * 0.3 * side);
+                if ((sx != x || sz != z) && g.level(x, y, z, sx, sz) == Integer.MIN_VALUE) {
+                    return null;
+                }
+            }
+            if (g.water(x, y, z) || g.penalty(x, y, z) > 0) {
+                return null;
+            }
+            cost += (at - t + step) * (1 + g.closeness(x, y, z));
+            if (cost > most) {
+                return null;
+            }
+            px = x;
+            py = y;
+            pz = z;
+        }
+        if (py != b.y()) {
+            return null;
+        }
+        PathNode last = out.isEmpty() ? a : out.getLast();
+        if (last.x() != b.x() || last.z() != b.z()) {
+            out.add(new PathNode(b.x(), b.y(), b.z(), PathNode.Move.WALK));
+        } else if (last.move() == PathNode.Move.WALK) {
+            out.removeLast();
+            out.add(new PathNode(b.x(), b.y(), b.z(), PathNode.Move.WALK));
         }
         return out;
     }
@@ -333,27 +432,20 @@ public final class Pathfinder {
     private static List<PathNode> build(Node end) {
         List<PathNode> out = new ArrayList<>();
         for (Node n = end; n != null; n = n.parent) {
-            out.add(new PathNode(n.x, n.y, n.z, n.move, n.yaw, n.pitch, n.hops));
+            out.add(new PathNode(n.x, n.y, n.z, n.move));
         }
         Collections.reverse(out);
         return out;
     }
 
-    private static long ms(long t0) {
+    static long ms(long t0) {
         return (System.nanoTime() - t0) / 1_000_000;
     }
 
     // --- movement rules --------------------------------------------------------------------------
 
-    record Edge(int x, int y, int z, double cost, PathNode.Move move, float yaw, float pitch, int hops) {
-        Edge(int x, int y, int z, double cost, PathNode.Move move) {
-            this(x, y, z, cost, move, 0f, 0f, 0);
-        }
+    record Edge(int x, int y, int z, double cost, PathNode.Move move) {
     }
-
-    /** Walking cost of one Instant Transmission hop (aim and click, about 3 ticks). */
-    static final double FLIGHT_HOP = 0.9;
-    private static final float[] FLIGHT_PITCHES = {-30f, -12f, 0f, 20f};
 
     /** A cell reached by {@link #flood} and its walking cost. */
     @FunctionalInterface
@@ -364,7 +456,7 @@ public final class Pathfinder {
 
     /**
      * Cheapest walking cost from (x, y, z) to every cell within {@code maxCost}, cheapest first (Dijkstra over the
-     * same moves as the search; flights only if {@code g}'s settings allow them).
+     * same moves as the search).
      */
     static void flood(Grid g, int x, int y, int z, double maxCost, CellVisitor v) {
         it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap best = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
@@ -401,9 +493,13 @@ public final class Pathfinder {
     }
 
     /** Movement rules over a snapshot. */
-    static final class Grid {
-        private final BlockSnapshot snap;
-        private final PathSettings s;
+    static class Grid {
+        final BlockSnapshot snap;
+        final PathSettings s;
+        /** {@link BlockClass} flags of the blocks looked at so far plus one (0 = not yet), a section at a time. */
+        private final Long2ObjectOpenHashMap<byte[]> seen = new Long2ObjectOpenHashMap<>();
+        private byte[] section;
+        private long sectionKey = Long.MIN_VALUE;
 
         Grid(BlockSnapshot snap, PathSettings s) {
             this.snap = snap;
@@ -411,7 +507,18 @@ public final class Pathfinder {
         }
 
         int flags(int x, int y, int z) {
-            return BlockClass.of(snap.get(x, y, z));
+            long k = BlockPos.asLong(x >> 4, y >> 4, z >> 4);
+            if (k != sectionKey) {
+                section = seen.computeIfAbsent(k, i -> new byte[4096]);
+                sectionKey = k;
+            }
+            int i = (y & 15) << 8 | (z & 15) << 4 | x & 15;
+            int f = section[i];
+            if (f == 0) {
+                f = BlockClass.of(snap.get(x, y, z)) + 1;
+                section[i] = (byte) f;
+            }
+            return f - 1;
         }
 
         /** Free for a teleport: anything the body passes (water and lava too; the landing check rejects lava). */
@@ -459,7 +566,7 @@ public final class Pathfinder {
             if (((feet | head | below) & BlockClass.DANGER) != 0) {
                 p += s.dangerPenalty;
             }
-            return p;
+            return p * s.scale();
         }
 
         void add(List<Edge> out, int x, int y, int z, double base, PathNode.Move move) {
@@ -550,59 +657,14 @@ public final class Pathfinder {
             return len + len * beside / n;
         }
 
-        /**
-         * Extra cost of a jump landing {@code rise} blocks up: its air time beyond the block walked meanwhile (long
-         * with Jump Boost, which is why steps and slabs win), at least {@link PathSettings#jumpPenalty} per block.
-         */
+        /** Extra cost of a jump landing {@code rise} blocks up, at least {@link PathSettings#jumpPenalty} per block. */
         double jumpCost(int rise) {
-            double air = PathSettings.jumpTicks(s.jumpAmplifier, rise) * PathSettings.BLOCKS_PER_TICK - 1.0;
-            return Math.max(s.jumpPenalty * Math.max(1, rise), air);
+            return Math.max(s.jumpPenalty * rise, s.blocks(TravelClock.climb(s, rise)));
         }
 
-        /** Flights from standing node (x, y, z): see the class comment. */
-        void flights(int x, int y, int z, List<Edge> out) {
-            double feet = y - 1 + BlockClass.top(snap.get(x, y - 1, z));
-            for (int yi = 0; yi < 16; yi++) {
-                float yaw = yi * 22.5f;
-                double yr = Math.toRadians(yaw);
-                for (float pitch : FLIGHT_PITCHES) {
-                    double pr = Math.toRadians(pitch);
-                    double dx = -Math.sin(yr) * Math.cos(pr);
-                    double dy = -Math.sin(pr);
-                    double dz = Math.cos(yr) * Math.cos(pr);
-                    // Hops as Hypixel resolves them (Transmission): block-snapped landings, each chained click from
-                    // the last landing.
-                    double[] d = {dx, dy, dz};
-                    double px = x + 0.5;
-                    double py = feet;
-                    double pz = z + 0.5;
-                    for (int k = 1; k <= s.flightMaxHops; k++) {
-                        int[] l = Transmission.hop(free, px, py, pz, d, s.flightRange);
-                        double moved = Math.sqrt((l[0] + 0.5 - px) * (l[0] + 0.5 - px) + (l[1] - py) * (l[1] - py)
-                                + (l[2] + 0.5 - pz) * (l[2] + 0.5 - pz));
-                        if (moved < 2 || !Transmission.roomy(free, px, py, pz, d, moved - 0.5, Transmission.MARGIN)) {
-                            break; // no hop, or one through a gap Hypixel may refuse
-                        }
-                        px = l[0] + 0.5;
-                        py = l[1];
-                        pz = l[2] + 0.5;
-                        int lx = l[0];
-                        int lz = l[2];
-                        if (Math.hypot(lx - x, lz - z) >= 4) {
-                            int ly = landing(lx, l[1], lz);
-                            if (ly != Integer.MIN_VALUE) {
-                                double fall = Math.max(0, py - ly);
-                                double cost = k * (FLIGHT_HOP + s.manaWeight * s.flightMana)
-                                        + PathSettings.fallTicks(fall) * PathSettings.BLOCKS_PER_TICK + 0.5;
-                                out.add(new Edge(lx, ly, lz, cost + penalty(lx, ly, lz), PathNode.Move.FLIGHT, yaw, pitch, k));
-                            }
-                        }
-                        if (l[3] == 1) {
-                            break; // cut short by a block: the chain cannot continue in this direction
-                        }
-                    }
-                }
-            }
+        /** Extra cost of dropping {@code fall} blocks. */
+        double fallCost(int fall) {
+            return Math.max(s.fallPenaltyPerBlock * fall, s.blocks(TravelClock.drop(fall)));
         }
 
         /** The feet level a fall from (x, y, z) ends on, or MIN_VALUE (no floor within the fall limit, or lava). */
@@ -620,7 +682,7 @@ public final class Pathfinder {
 
         /** Free as it is (cost 0), diggable (its cost), or -1. */
         private double open(int x, int y, int z) {
-            return passable(x, y, z) ? 0 : s.dig.allows(snap, x, y, z) ? DigRule.COST : -1;
+            return passable(x, y, z) ? 0 : s.dig.allows(snap, x, y, z) ? DigRule.COST * s.scale() : -1;
         }
 
         /** Steps straight ahead, one up or one down that need digging. The walker works out the blocks itself. */
@@ -641,12 +703,12 @@ public final class Pathfinder {
                 double over = open(x, y + 2, z);
                 if (over >= 0 && over + c[2] + c[3] > 0) {
                     boolean step = stepsUp(x, y, z, dx, dz);
-                    add(out, nx, y + 1, nz, 1 + over + c[2] + c[3] + (step ? 0 : jumpCost(1)),
+                    add(out, nx, y + 1, nz, 1 + over + c[2] + c[3] + (step ? s.blocks(TravelClock.STEP) : jumpCost(1)),
                             step ? PathNode.Move.STEP : PathNode.Move.ASCEND);
                 }
             }
             if (c[0] >= 0 && c[1] >= 0 && c[2] >= 0 && c[0] + c[1] + c[2] > 0 && floor(nx, y - 1, nz)) {
-                add(out, nx, y - 1, nz, 1 + c[0] + c[1] + c[2] + s.fallPenaltyPerBlock, PathNode.Move.DESCEND);
+                add(out, nx, y - 1, nz, 1 + c[0] + c[1] + c[2] + fallCost(1), PathNode.Move.DESCEND);
             }
         }
 
@@ -654,6 +716,21 @@ public final class Pathfinder {
         private boolean stepsUp(int x, int y, int z, int dx, int dz) {
             double rise = 1 + BlockClass.top(snap.get(x + dx, y, z + dz), dx, dz) - BlockClass.top(snap.get(x, y - 1, z));
             return rise <= s.stepHeight;
+        }
+
+        /**
+         * The level walked on at (nx, nz) coming from (x, y, z) beside it: the same, one up where that takes no jump,
+         * one down; MIN_VALUE for anything else.
+         */
+        int level(int x, int y, int z, int nx, int nz) {
+            if (walkable(nx, y, nz)) {
+                return y;
+            }
+            if (walkable(nx, y + 1, nz) && passable(x, y + 2, z) && floor(x, y, z)
+                    && stepsUp(x, y, z, Integer.signum(nx - x), Integer.signum(nz - z))) {
+                return y + 1;
+            }
+            return body(nx, y, nz) && walkable(nx, y - 1, nz) ? y - 1 : Integer.MIN_VALUE;
         }
 
         void neighbours(int x, int y, int z, List<Edge> out) {
@@ -682,7 +759,7 @@ public final class Pathfinder {
                 // up pins the player under it, jumping in place).
                 if (!diag && !inWater && headroom && walkable(nx, y + 1, nz) && floor(x, y, z)) {
                     if (stepsUp(x, y, z, dx, dz)) {
-                        add(out, nx, y + 1, nz, step * 1.05, PathNode.Move.STEP);
+                        add(out, nx, y + 1, nz, step + s.blocks(TravelClock.STEP), PathNode.Move.STEP);
                         continue;
                     }
                 }
@@ -718,7 +795,7 @@ public final class Pathfinder {
                         break;
                     }
                     if (floor(nx, ty, nz) || water(nx, ty, nz)) {
-                        add(out, nx, ty, nz, step + s.fallPenaltyPerBlock * fall, PathNode.Move.DESCEND);
+                        add(out, nx, ty, nz, step + fallCost(fall), PathNode.Move.DESCEND);
                         break;
                     }
                 }
@@ -727,19 +804,16 @@ public final class Pathfinder {
                     int lx = x + 2 * dx;
                     int lz = z + 2 * dz;
                     if (walkable(lx, y, lz) && passable(lx, y + 2, lz)) {
-                        add(out, lx, y, lz, 2.0 + jumpCost(0) + 0.5, PathNode.Move.GAP_JUMP);
+                        add(out, lx, y, lz, 2.0 + s.blocks(TravelClock.gap(s)), PathNode.Move.GAP_JUMP);
                     }
                 }
             }
-            if (!inWater && s.flightRange > 0 && floor(x, y, z)) {
-                flights(x, y, z, out);
-            }
             if (inWater) {
                 if (body(x, y + 1, z) && (water(x, y + 1, z) || floor(x, y + 1, z))) {
-                    add(out, x, y + 1, z, 1.5, PathNode.Move.SWIM_UP);
+                    add(out, x, y + 1, z, 1.5 * s.scale(), PathNode.Move.SWIM_UP);
                 }
                 if (water(x, y - 1, z) && passable(x, y - 1, z)) {
-                    add(out, x, y - 1, z, 1.5, PathNode.Move.SWIM_DOWN);
+                    add(out, x, y - 1, z, 1.5 * s.scale(), PathNode.Move.SWIM_DOWN);
                 }
             }
         }

@@ -86,6 +86,11 @@ public abstract class Module {
         return !name.endsWith("Macro");
     }
 
+    /** Whether this module is on until the player switches it off: also in a config from before it existed. */
+    public boolean startsOn() {
+        return false;
+    }
+
     /**
      * Whether this module is playing for the player right now: a running macro, also while it stands still, mines or
      * waits. Another module must not walk or turn the player then; {@code Actuation.othersInControl} asks for it.

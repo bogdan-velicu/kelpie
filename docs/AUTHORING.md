@@ -75,6 +75,9 @@ A state-machine macro extends `MacroModule<MyMacro.State>` (passing its idle sta
 - `onStart()` / `onStop()` replace `onEnable` / `onDisable`: the run state is reset before `onStart`, and the
   state returns to idle after `onStop`.
 
+A macro that fights takes its weapon from `WeaponChoice` and fights with `Engage.fight`; see
+[Fighting](ACTUATION.md#fighting).
+
 Increment `stateTicks` yourself in `onTick`, after your early-return guards.
 
 ## 4. Drawing on the HUD

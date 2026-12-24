@@ -456,7 +456,7 @@ public class MinesGameTest implements FabricClientGameTest {
         };
         context.runOnClient(mc -> owner.setEnabled(true));
         Dest d = DESTS.get(4); // Royal Mines Emissary
-        int flyTicks = walk(context, world, owner, d, true, false, "mines_02_flight");
+        int flyTicks = walk(context, world, owner, d, true, "mines_02_flight");
         // A failed or slow flight walk leaves the same report /bug writes (last minute of ticks and decisions).
         context.runOnClient(mc -> {
             try {
@@ -466,23 +466,49 @@ public class MinesGameTest implements FabricClientGameTest {
             }
         });
         int hops = teleports;
-        // AOTV: Direct, the same trip: clicks along a line through open air, re-aimed from every landing.
-        int directTicks = walk(context, world, owner, d, true, true, "mines_02_direct");
-        int directHops = teleports;
-        int footTicks = walk(context, world, owner, d, false, false, "mines_03_foot");
-        log(String.format(Locale.ROOT, "walk to %s: with flights %.1fs (%d teleports), direct %.1fs (%d teleports),"
-                + " on foot %.1fs", d.name(), flyTicks / 20.0, hops, directTicks / 20.0, directHops, footTicks / 20.0));
-        check(directTicks > 0, "the direct walk did not arrive");
-        check(directHops > 0, "the direct walk used no teleports");
-        check(footTicks <= 0 || directTicks < footTicks, "direct travel was not faster than walking");
+        int footTicks = walk(context, world, owner, d, false, "mines_03_foot");
+        log(String.format(Locale.ROOT, "walk to %s: with flights %.1fs (%d teleports),"
+                + " on foot %.1fs", d.name(), flyTicks / 20.0, hops, footTicks / 20.0));
         check(flyTicks > 0, "the flight walk did not arrive");
         check(hops > 0, "no teleports were used");
         check(footTicks <= 0 || flyTicks < footTicks, "flights were not faster than walking");
+        goesOnElsewhere(context, world, owner);
+    }
+
+    /**
+     * A walk sent somewhere else while it is in the air, as a long walk's legs are: it flies on, and the new way starts where
+     * the flight lands. The search used to start in mid-air, found nothing, and the player dropped out of the flight.
+     */
+    private static void goesOnElsewhere(ClientGameTestContext context, TestSingleplayerContext world, Module owner) {
+        world.getServer().runCommand("tp @p " + VILLAGE.x + " " + VILLAGE.y + " " + VILLAGE.z + " 90 0");
+        world.getConnection().waitForClientboundPackets();
+        mana = MANA_MAX;
+        teleports = 0;
+        context.waitTicks(30);
+        Dest first = DESTS.get(4);
+        Dest then = DESTS.get(5);
+        PathSettings s = new PathSettings().teleport(true).maxRange(512).timeoutMs(8000).maxNodes(2_000_000);
+        PathExecutor ex = context.computeOnClient(mc -> PathExecutor.walkTo(owner, Goal.near(first.pos(), first.radius()), s).seed(7));
+        for (int i = 0; i < 1200 && !(teleports >= 2 && context.computeOnClient(mc -> !mc.player.onGround())); i++) {
+            context.waitTicks(1);
+        }
+        check(teleports >= 2, "no flight to change");
+        context.runOnClient(mc -> ex.retarget(Goal.near(then.pos(), then.radius())));
+        boolean stopped = false;
+        for (int i = 0; i < 2400 && !context.computeOnClient(mc -> ex.isDone()); i++) {
+            context.waitTicks(1);
+            stopped |= i < 100 && context.computeOnClient(mc -> ex.state() == PathExecutor.State.SEARCHING);
+        }
+        String info = context.computeOnClient(mc -> ex.state() + " repaths=" + ex.repaths() + " " + ex.failure() + " at " + mc.player.position());
+        log("sent elsewhere in the air: " + info);
+        context.runOnClient(mc -> ex.cancel());
+        check(info.startsWith("ARRIVED"), "sent elsewhere in the air: " + info);
+        check(!stopped, "the flight was dropped for a new search");
     }
 
     /** Ticks to arrive from the village, or -1. */
     private static int walk(ClientGameTestContext context, TestSingleplayerContext world, Module owner, Dest d,
-                            boolean teleport, boolean direct, String shot) {
+                            boolean teleport, String shot) {
         world.getServer().runCommand("tp @p " + VILLAGE.x + " " + VILLAGE.y + " " + VILLAGE.z + " 90 0");
         world.getConnection().waitForClientboundPackets();
         mana = MANA_MAX;
@@ -491,7 +517,7 @@ public class MinesGameTest implements FabricClientGameTest {
         List<String> trace = new ArrayList<>();
         PathExecutor.trace = trace::add;
         PathExecutor ex = context.computeOnClient(mc -> PathExecutor.walkTo(owner, Goal.near(d.pos(), d.radius()),
-                new PathSettings().teleport(teleport).direct(direct).maxRange(512).timeoutMs(8000).maxNodes(2_000_000)).seed(7));
+                new PathSettings().teleport(teleport).maxRange(512).timeoutMs(8000).maxNodes(2_000_000)).seed(7));
         int ticks = 0;
         for (; ticks < 2400; ticks += 10) {
             context.waitTicks(10);
@@ -505,7 +531,7 @@ public class MinesGameTest implements FabricClientGameTest {
         PathExecutor.trace = null;
         String info = context.computeOnClient(mc -> ex.state() + " repaths=" + ex.repaths() + " failure=" + ex.failure()
                 + " at " + mc.player.position());
-        log((direct ? "direct" : teleport ? "flight" : "foot") + " walk: " + info + " after " + ticks / 20.0 + "s, mana left " + mana);
+        log((teleport ? "flight" : "foot") + " walk: " + info + " after " + ticks / 20.0 + "s, mana left " + mana);
         if (!context.computeOnClient(mc -> ex.hasArrived())) {
             context.runOnClient(mc -> ex.cancel());
             int n = trace.size();
@@ -518,7 +544,7 @@ public class MinesGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Mining Macro, Route Mode with AOTV travel: a gold block at each of two waypoints 120 blocks apart. It teleports
+     * Mining Macro, Route Mode with teleporting allowed: a gold block at each of two waypoints 120 blocks apart. It teleports
      * from one to the other, has the pickaxe back in hand to mine, and goes round again.
      */
     private static void goldRoute(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -536,7 +562,7 @@ public class MinesGameTest implements FabricClientGameTest {
         SolversGameTest.set(m, "Ore", MiningBlocks.Target.PURE_ORES.ordinal());
         SolversGameTest.set(m, "Route Mode", true);
         MiningGameTest.routeName(m, "Route Name", "Gold");
-        SolversGameTest.set(m, "Travel Mode", 1);
+        SolversGameTest.set(m, "Allow Teleporting", true);
         mana = MANA_MAX;
         teleports = 0;
         List<BlockPos> order = new ArrayList<>();
@@ -568,7 +594,6 @@ public class MinesGameTest implements FabricClientGameTest {
         }
         context.runOnClient(mc -> m.setEnabled(false));
         check(!wrongTool, "gold route: mined with the wrong item in hand");
-        SolversGameTest.set(m, "Travel Mode", 0);
         SolversGameTest.set(m, "Route Mode", false);
         log(String.format(Locale.ROOT, "gold route: 3 blocks, two legs of %.0f blocks, %d teleports, %.1fs",
                 Math.sqrt(w1.distSqr(w2)), hopsToSecond, ticks / 20.0));

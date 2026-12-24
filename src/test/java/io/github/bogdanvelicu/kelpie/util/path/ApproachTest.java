@@ -41,16 +41,16 @@ class ApproachTest {
         int[] at = from;
         while (lines < 3) {
             t0 = System.nanoTime();
-            List<int[]> line = Approach.route(world::state, at, to, () -> false);
+            List<int[]> line = OpenAir.route(world::state, at, to, () -> false);
             routeMs += (System.nanoTime() - t0) / 1_000_000;
-            System.out.printf(Locale.ROOT, "[approach]   line %d: %d explored, %d ms%n", lines + 1, Approach.lastExplored, (System.nanoTime() - t0) / 1_000_000);
+            System.out.printf(Locale.ROOT, "[approach]   line %d: %d explored, %d ms%n", lines + 1, OpenAir.lastExplored, (System.nanoTime() - t0) / 1_000_000);
             lines++;
             if (line == null) {
                 break;
             }
-            double[] arc = Approach.arc(line);
+            double[] arc = OpenAir.arc(line);
             double[] w = new double[1];
-            List<double[]> cs = Approach.simulate(free(), line, 12, 8, 80, w);
+            List<double[]> cs = Approach.simulate(free(), line, 12, 8, 80, w, false);
             clicks += cs.size();
             walked += w[0];
             left = cs.isEmpty() ? arc[arc.length - 1] : cs.getLast()[3];
@@ -58,7 +58,7 @@ class ApproachTest {
                 break;
             }
             double[] last = cs.getLast();
-            int floor = Approach.groundBelow(free(), (int) Math.floor(last[0]), (int) Math.floor(last[1]), (int) Math.floor(last[2]));
+            int floor = FlightPilot.groundBelow(free(), (int) Math.floor(last[0]), (int) Math.floor(last[1]), (int) Math.floor(last[2]));
             at = new int[] {(int) Math.floor(last[0]), floor == Integer.MIN_VALUE ? (int) last[1] : floor, (int) Math.floor(last[2])};
         }
         System.out.printf(Locale.ROOT, "[approach] %s: %d lines (%d ms), %d clicks, %.0f walked along, %.0f blocks left"
@@ -95,16 +95,16 @@ class ApproachTest {
             boolean there = false;
             long t0 = System.nanoTime();
             for (int i = 0; i < 3 && !there; i++) {
-                Approach.Choice c = Approach.finish(free(), end, x, y, z, 194, -72, 12, (a, b) -> true);
+                FlightPilot.Click c = FlightPilot.finish(free(), end, 1, x, y, z, 194, -72, 12, (a, b) -> true);
                 while (c == null && free().free((int) Math.floor(x), (int) Math.floor(y - 0.5), (int) Math.floor(z))) {
                     y -= 0.5; // nothing from up here: the walker looks again on the way down
-                    c = Approach.finish(free(), end, x, y, z, 194, -72, 12, (a, b) -> true);
+                    c = FlightPilot.finish(free(), end, 1, x, y, z, 194, -72, 12, (a, b) -> true);
                 }
                 if (c == null) {
                     break;
                 }
                 int[] l = c.landing();
-                int floor = Approach.groundBelow(free(), l[0], l[1], l[2]);
+                int floor = FlightPilot.groundBelow(free(), l[0], l[1], l[2]);
                 way.append(String.format(Locale.ROOT, " -> %d,%d,%d", l[0], l[1], l[2]));
                 there = Math.abs(l[0] - end[0]) <= 1 && Math.abs(l[2] - end[2]) <= 1 && Math.abs(floor - end[1]) <= 1;
                 x = l[0] + 0.5;
@@ -125,7 +125,7 @@ class ApproachTest {
     @Test
     void goblinBurrowsByTheStraightenedGroundRoute() {
         int[] from = {43, 135, 22}, to = {-120, 142, 114};
-        List<int[]> open = Approach.route(world::state, from, to, () -> false);
+        List<int[]> open = OpenAir.route(world::state, from, to, () -> false);
         double gap = open == null ? Double.MAX_VALUE : Math.sqrt(Math.pow(open.getLast()[0] - to[0], 2)
                 + Math.pow(open.getLast()[1] - to[1], 2) + Math.pow(open.getLast()[2] - to[2], 2));
         System.out.printf(Locale.ROOT, "[approach] burrows: the open-air line ends %.0f blocks short%n", gap);
@@ -134,10 +134,10 @@ class ApproachTest {
                 Goal.near(new net.minecraft.core.BlockPos(to[0], to[1], to[2]), 3),
                 new PathSettings().maxRange(512).timeoutMs(8000).maxNodes(2_000_000), () -> false, System.nanoTime());
         assertTrue(r.usable(), "no ground route: " + r.reason());
-        List<int[]> line = PathExecutor.straightened(world::state, r.nodes());
-        double[] arc = Approach.arc(line);
+        List<int[]> line = Approach.straightened(world::state, r.nodes());
+        double[] arc = OpenAir.arc(line);
         double[] walked = new double[1];
-        List<double[]> cs = Approach.simulate(free(), line, 12, 8, 80, walked);
+        List<double[]> cs = Approach.simulate(free(), line, 12, 8, 80, walked, false);
         double left = cs.isEmpty() ? arc[arc.length - 1] : cs.getLast()[3];
         System.out.printf(Locale.ROOT, "[approach] burrows: ground route %d nodes -> %.0f-block line, %d clicks, %.0f walked,"
                 + " %.0f left%n", r.nodes().size(), arc[arc.length - 1], cs.size(), walked[0], left);

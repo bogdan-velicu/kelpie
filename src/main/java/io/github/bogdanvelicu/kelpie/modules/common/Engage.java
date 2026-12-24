@@ -2,16 +2,11 @@ package io.github.bogdanvelicu.kelpie.modules.common;
 
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
 import io.github.bogdanvelicu.kelpie.util.game.EntityUtil;
-import io.github.bogdanvelicu.kelpie.util.rotation.Raycast;
-import io.github.bogdanvelicu.kelpie.util.input.InputManager;
 import io.github.bogdanvelicu.kelpie.util.path.BlockClass;
 import io.github.bogdanvelicu.kelpie.util.path.Goal;
 import io.github.bogdanvelicu.kelpie.util.path.PathExecutor;
 import io.github.bogdanvelicu.kelpie.util.path.PathSettings;
-import io.github.bogdanvelicu.kelpie.util.rotation.RotationManager;
-import io.github.bogdanvelicu.kelpie.util.rotation.RotationRequest;
 import io.github.bogdanvelicu.kelpie.util.rotation.AimPoint;
-import io.github.bogdanvelicu.kelpie.util.rotation.RotationTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -28,34 +23,46 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
- * Hitting or clicking one entity: getting to where the crosshair can reach it, aiming at a point of it the crosshair
- * reaches, and clicking when the crosshair is on it. Shared by everything that attacks or talks to an entity, so they
- * all handle walls, burrows, signs and name tags the same way.
+ * Hitting or clicking one entity: getting to where it can be hit, aiming and clicking. Shared by everything that attacks
+ * or talks to an entity, so they all handle walls, burrows, signs and name tags the same way. This class does the walking;
+ * the aiming and clicking is an {@link Attack}, by the weapon's style: up close with a sword, from a distance with a bow.
  *
- * <p>"Can be hit from here" is decided by what the crosshair would meet, not by distance: a ray from the eyes to a
+ * <p>In melee "can be hit from here" is decided by what the crosshair would meet, not by distance: a ray from the eyes to a
  * point of the target's box, stopped by block <i>outlines</i> (what vanilla picks with, so a sign, lantern, fence or
  * carpet in front blocks it too), within entity reach. From where the player stands, with such a point the engage
  * aims and clicks; without one it walks to a spot that has one ({@link #standSpots}). When the camera is on that point
- * but the crosshair still never gets to the target for {@value #STALL_TICKS} ticks, the spot counts as bad and another
+ * but the crosshair still never gets to the target for {@value ClickAttack#STALL_TICKS} ticks, the spot counts as bad and another
  * is tried; after {@value #MAX_SPOTS} the target is {@link Status#UNREACHABLE} and the caller picks another.
  *
  * <p>Distance alone is not enough: walking to "within 3 blocks" and aiming at the centre leaves a Treasure Hoarder in
  * its burrow aimed at for 20 s without a hit, and Emissaries behind whatever stands in front of
  * them.
+ *
+ * <p>With a bow it is the arrow's flight that has to be clear ({@link BowAttack}). It steps back when the target gets close,
+ * shooting all the while.
  */
 public final class Engage {
     /** Left click (hit) or right click (talk to an NPC). */
     public enum Kind { ATTACK, INTERACT }
 
     /** What the engage is doing this tick. */
-    public enum Status { MOVING, AIMING, UNREACHABLE }
+    public enum Status {
+        MOVING, AIMING,
+        /** Nowhere to hit it from, or somebody else is hunting it ({@link Hunted}): pick another target. */
+        UNREACHABLE,
+        /** The weapon does nothing to this target ({@link Attack.Status#CANT_HURT}); {@link #problem} says why. */
+        CANT_HURT,
+        /** Nothing left to shoot; {@link #problem} says so. */
+        NO_ARROWS
+    }
 
-    /** Ticks with the camera on the aim point but the crosshair never on the target before the spot counts as bad. */
-    static final int STALL_TICKS = 40;
+    /** Ticks without a clear shot at where a moving target will be, though it is in sight, before walking elsewhere. */
+    static final int LOST_TICKS = 40;
+    /** Stepping back takes at most this long and is not done again sooner than {@link #STEP_BACK_EVERY} (ticks). */
+    static final int STEP_BACK_TICKS = 60, STEP_BACK_EVERY = 100;
     /**
      * Failed spots (a walk that did not get there, or a spot the crosshair never got to the target from) in a row
      * before the target counts as unreachable. Walks cut short because the target came into reach or moved off are
@@ -75,8 +82,6 @@ public final class Engage {
     public static double replanMove(double distance) {
         return Math.max(REPLAN_MOVE, distance / 3);
     }
-    /** Kept short of the full entity reach (blocks): the server checks reach from its own idea of where we are. */
-    static final double REACH_MARGIN = 0.3;
     /** A walk to a stand spot may end this far (blocks) from the middle of its block. */
     static final double ARRIVE_TOLERANCE = 0.4;
     /** Stand spots looked for this far sideways of the target's box and this far up or down of its bottom. */
@@ -89,36 +94,51 @@ public final class Engage {
 
     private final Object owner;
     private final Entity target;
-    private final Kind kind;
-    private final float aimSpeed;
-    private final int clickGap;
+    private final Weapon weapon;
+    /** Whether it hits the target, not talks to it. */
+    private final boolean fights;
+    private final Attack attack;
     private PathSettings walkSettings;
 
     private PathExecutor walker;
     private BlockPos walkFor;
-    private RotationRequest aim;
+    private PathExecutor stepBack;
+    private int steppedBack = -STEP_BACK_EVERY;
     private final Set<BlockPos> badSpots = new HashSet<>();
     private int failures;
     private int ticks;
-    private int lastClick = -1_000;
-    private int offTarget;
+    private int lost;
     private boolean moveOn;
     private boolean clicked;
     private int clicks;
 
     /**
-     * Engages {@code target} for {@code owner} (the module the walks, keys and camera belong to); {@code aimSpeed} is
-     * the camera's degrees a tick, {@code clickGap} the ticks between clicks.
+     * Clicks {@code target} with whatever is held, for {@code owner} (the module the walks, keys and camera belong to);
+     * {@code aimSpeed} is the camera's degrees a tick, {@code clickGap} the ticks between clicks.
      */
     public Engage(Object owner, Entity target, Kind kind, float aimSpeed, int clickGap) {
+        this(owner, target, null, kind == Kind.ATTACK, kind.name(), new ClickAttack(owner, target, kind == Kind.ATTACK, aimSpeed, clickGap));
+    }
+
+    /**
+     * Fights {@code target} the way {@code weapon} is used; the caller holds it ({@link WeaponChoice#hold}). A null
+     * weapon is a left click with whatever is held.
+     */
+    public static Engage fight(Object owner, Entity target, Weapon weapon, float aimSpeed, int clickGap) {
+        return weapon == null ? new Engage(owner, target, Kind.ATTACK, aimSpeed, clickGap)
+                : new Engage(owner, target, weapon, true, weapon.style().name(),
+                        Attack.with(owner, weapon, target, aimSpeed, clickGap));
+    }
+
+    private Engage(Object owner, Entity target, Weapon weapon, boolean fights, String how, Attack attack) {
         this.owner = owner;
         this.target = target;
-        this.kind = kind;
-        this.aimSpeed = aimSpeed;
-        this.clickGap = clickGap;
+        this.weapon = weapon;
+        this.fights = fights;
+        this.attack = attack;
         this.attempt = io.github.bogdanvelicu.kelpie.util.feedback.Attempts.begin(
                 owner instanceof io.github.bogdanvelicu.kelpie.module.Module m ? m.getName() : String.valueOf(owner),
-                "engage", kind + " " + EntityUtil.name(target));
+                "engage", how + " " + EntityUtil.name(target));
     }
 
     /** This engage's outcome record: ended at the first click, when it gives up, or when cancelled. */
@@ -143,7 +163,25 @@ public final class Engage {
         return target;
     }
 
-    /** Whether a click went out this tick. */
+    /** Whether this tick saw a hit: a click in melee, an arrow that did something with a bow. */
+    public boolean landed() {
+        return attack.landed();
+    }
+
+    /** What to tell the player after {@link Status#CANT_HURT} or {@link Status#NO_ARROWS}; null otherwise. */
+    public String problem() {
+        return problem;
+    }
+
+    private String problem;
+
+    private Status give(Status status, String why) {
+        problem = why;
+        attempt.end(io.github.bogdanvelicu.kelpie.util.feedback.Attempt.Outcome.FAILED, status.name());
+        return status;
+    }
+
+    /** Whether a click (or an arrow) went out this tick. */
     public boolean clicked() {
         return clicked;
     }
@@ -161,16 +199,24 @@ public final class Engage {
     public Status tick(LocalPlayer p) {
         ticks++;
         clicked = false;
-        double reach = Raycast.entityReach() - REACH_MARGIN;
-        Vec3 point = visiblePoint(p.level(), p.getEyePosition(), target.getBoundingBox(), reach);
+        if (fights && Hunted.is(target)) {
+            cancel();
+            return Status.UNREACHABLE;
+        }
+        if (weapon != null && !weapon.canHurt(target)) {
+            return give(Status.CANT_HURT, weapon.name() + " does nothing to " + EntityUtil.name(target)
+                    + ": arrows make Endermen teleport away, but for a few bows such as the Juju Shortbow.");
+        }
+        AABB box = target.getBoundingBox();
         if (walker != null) {
-            if (point != null && !moveOn && (p.onGround() || p.isInWater())) {
+            boolean here = attack.settles(p.level(), p.getEyePosition(), box);
+            if (here && !moveOn && (p.onGround() || p.isInWater())) {
                 // In reach and in sight on the way: stop here rather than walk on to the planned spot.
                 walker.cancel();
                 walker = null;
             } else if (walker.isDone()) {
                 // Arrived where it should be hit from, and it still cannot be: walking there again would change nothing.
-                boolean outOfReach = point == null && target.blockPosition().closerThan(walkFor, 1.5);
+                boolean outOfReach = !here && target.blockPosition().closerThan(walkFor, 1.5);
                 if (!walker.hasArrived() || outOfReach) {
                     badSpots.add(p.blockPosition());
                     failures++;
@@ -179,7 +225,7 @@ public final class Engage {
                 moveOn = false;
             } else if (walkFor != null && !target.blockPosition().closerThan(walkFor, replanMove(p.distanceTo(target)))) {
                 // The target moved off: walk on toward where it is now, swapping the path in without stopping.
-                List<BlockPos> spots = walkSpots(p.level(), target.getBoundingBox(), reach, badSpots, p.blockPosition());
+                List<BlockPos> spots = attack.spots(p.level(), box, badSpots, p.blockPosition());
                 if (spots.isEmpty()) {
                     walker.cancel();
                     walker = null;
@@ -192,55 +238,89 @@ public final class Engage {
                 return Status.MOVING;
             }
         }
-        if (point == null || moveOn) {
-            if (failures >= MAX_SPOTS) {
-                return unreachable(failures + " stand spots failed");
-            }
-            List<BlockPos> spots = walkSpots(p.level(), target.getBoundingBox(), reach, badSpots, p.blockPosition());
-            if (spots.isEmpty()) {
-                DebugLog.log("engage", "no spot reaches " + EntityUtil.name(target) + " at "
-                        + target.blockPosition().toShortString());
-                return unreachable("no spot reaches it");
-            }
-            releaseAim();
-            offTarget = 0;
-            walkFor = target.blockPosition();
-            Goal goal = Goal.oneOf(spots);
-            walker = (walkSettings == null ? PathExecutor.walkTo(owner, goal)
-                    : PathExecutor.walkTo(owner, goal, walkSettings)).arriveTolerance(ARRIVE_TOLERANCE);
-            return Status.MOVING;
+        if (stepBack != null && (stepBack.isDone() || ticks - steppedBack > STEP_BACK_TICKS)) {
+            stepBack.cancel();
+            stepBack = null;
         }
-        if (aim == null || !aim.isActive()) {
-            aim = RotationManager.request(owner, RotationTarget.tracking(() -> aimPoint(p)), RotationManager.PRIORITY_AIM,
-                    aimSpeed);
+        if (moveOn || stepBack == null && lost >= attack.patience() && !attack.reaches(p.level(), p.getEyePosition(), box)) {
+            return walk(p, box);
         }
-        HitResult hit = Raycast.current();
-        if (partOf(hit, target)) {
-            offTarget = 0;
-            if (ticks - lastClick >= clickGap) {
-                if (kind == Kind.ATTACK) {
-                    InputManager.leftClick(owner);
-                } else {
-                    InputManager.rightClick(owner);
-                }
-                lastClick = ticks;
+        Attack.Status did = attack.tick(p);
+        lost = did == Attack.Status.NO_LINE && stepBack == null ? lost + 1 : 0;
+        if (attack.landed()) {
+            failures = 0;
+            if (fights) {
+                Hunted.hit(target); // an arrow gets there after the click
+            }
+        }
+        switch (did) {
+            case CLICKED -> {
                 if (!attempt.ended()) {
                     attempt.count("spots_failed", failures);
                     attempt.end(io.github.bogdanvelicu.kelpie.util.feedback.Attempt.Outcome.OK, "");
                 }
-                failures = 0;
                 clicked = true;
                 clicks++;
+                if (fights) {
+                    Hunted.hit(target);
+                }
             }
-        } else if (aim.isOnTarget(2f) && ++offTarget > STALL_TICKS) {
-            DebugLog.log("engage", String.format(Locale.ROOT, "%s at %s: aimed %d ticks from %s, crosshair on %s; trying"
-                            + " another spot", EntityUtil.name(target), target.blockPosition().toShortString(), STALL_TICKS,
-                    p.blockPosition().toShortString(), describe(hit)));
-            badSpots.add(p.blockPosition());
-            failures++;
-            moveOn = true;
+            case STUCK -> {
+                badSpots.add(p.blockPosition());
+                failures++;
+                moveOn = true;
+            }
+            case NO_ARROWS -> {
+                return give(Status.NO_ARROWS, "Out of arrows.");
+            }
+            default -> {
+                if (lost > LOST_TICKS) {
+                    moveOn = true;
+                }
+            }
+        }
+        if (stepBack == null && ticks - steppedBack > STEP_BACK_EVERY && attack.tooClose(p.getEyePosition(), box)) {
+            stepBack(p, box);
         }
         return Status.AIMING;
+    }
+
+    /** Starts the walk to where it can be hit from, or gives up. */
+    private Status walk(LocalPlayer p, AABB box) {
+        if (failures >= MAX_SPOTS) {
+            return unreachable(failures + " stand spots failed");
+        }
+        List<BlockPos> spots = attack.spots(p.level(), box, badSpots, p.blockPosition());
+        if (spots.isEmpty()) {
+            DebugLog.log("engage", "no spot reaches " + EntityUtil.name(target) + " at "
+                    + target.blockPosition().toShortString());
+            return unreachable("no spot reaches it");
+        }
+        endStepBack();
+        attack.stop();
+        lost = 0;
+        walkFor = target.blockPosition();
+        Goal goal = Goal.oneOf(spots);
+        walker = (walkSettings == null ? PathExecutor.walkTo(owner, goal)
+                : PathExecutor.walkTo(owner, goal, walkSettings)).arriveTolerance(ARRIVE_TOLERANCE)
+                .watch(() -> watched(p));
+        return Status.MOVING;
+    }
+
+    /** Walks off to a spot at a distance, facing the target and shooting on. */
+    private void stepBack(LocalPlayer p, AABB box) {
+        steppedBack = ticks;
+        List<BlockPos> spots = attack.spots(p.level(), box, badSpots, p.blockPosition());
+        if (!spots.isEmpty()) {
+            stepBack = PathExecutor.walkTo(owner, Goal.oneOf(spots)).faceMovement(false).arriveTolerance(ARRIVE_TOLERANCE);
+        }
+    }
+
+    private void endStepBack() {
+        if (stepBack != null) {
+            stepBack.cancel();
+            stepBack = null;
+        }
     }
 
     /** Stops walking and aiming (the caller's keys are its own). */
@@ -250,19 +330,13 @@ public final class Engage {
             walker.cancel();
             walker = null;
         }
-        releaseAim();
+        endStepBack();
+        attack.stop();
     }
 
-    private void releaseAim() {
-        if (aim != null) {
-            aim.cancel();
-            aim = null;
-        }
-    }
-
-    /** The point of the target nearest the crosshair (not its middle), in sight and reach: {@link AimPoint#on}. */
-    private Vec3 aimPoint(LocalPlayer p) {
-        return target.isRemoved() ? null : AimPoint.on(p, target, Raycast.entityReach() - REACH_MARGIN);
+    /** The target to look at while walking up to it, once it is in sight. */
+    private Vec3 watched(LocalPlayer p) {
+        return target.isRemoved() || !p.hasLineOfSight(target) ? null : AimPoint.on(p, target, 64);
     }
 
     // ------------------------------------------------------------------ geometry (no game state: tested offline)

@@ -93,6 +93,34 @@ class FarmRouteTest {
         }
     }
 
+    /** A few points close together, and more a good way off: once those are done it goes there, not to and fro between them. */
+    @Test
+    void doesNotGoToAndFroBetweenPointsItHasJustLeft() {
+        List<double[]> places = new ArrayList<>();
+        for (double x : new double[] {0, 7, 14, 62, 70, 78, 90, 100}) {
+            places.add(new double[] {x, 0, 0});
+        }
+        FarmRoute r = route(places);
+        double x = 0;
+        List<Integer> gone = new ArrayList<>();
+        java.util.Map<Integer, Long> left = new java.util.HashMap<>();
+        for (long now = 1_000_000; now < 1_120_000; now += 50) {
+            r.mobAt(3, 0, 5);
+            r.playerAt(x, 0, 0, now);
+            int to = r.next(now);
+            if (gone.isEmpty() || gone.getLast() != to) {
+                assertTrue(now - left.getOrDefault(to, 0L) > 5_000, "back to " + to + " at once after " + gone);
+                gone.add(to);
+            }
+            for (int i = 0; i < places.size(); i++) {
+                if (Math.abs(places.get(i)[0] - x) < FarmRoute.VISIT) {
+                    left.put(i, now);
+                }
+            }
+            x += Math.clamp(r.at(to)[0] - x, -0.7, 0.7);
+        }
+    }
+
     @Test
     void groundThatStaysEmptyIsLeftOut() {
         FarmRoute r = route(grid(1));
@@ -236,5 +264,48 @@ class FarmRouteTest {
         }
         r.next(now);
         assertFalse(r.loop().contains(0), "a point that was empty every time stays in the round");
+    }
+
+    /** Eight points on a circle, {@code 24} blocks across, 0 in the south and on towards the west. */
+    private static FarmRoute circle() {
+        List<double[]> at = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            double a = Math.toRadians(i * 45);
+            at.add(new double[] {-24 * Math.sin(a), 70, 24 * Math.cos(a)});
+        }
+        double[][] cost = new double[8][8];
+        for (int i = 0; i < 8; i++) {
+            for (int j = 0; j < 8; j++) {
+                cost[i][j] = Math.hypot(at.get(i)[0] - at.get(j)[0], at.get(i)[2] - at.get(j)[2]);
+            }
+        }
+        FarmRoute r = new FarmRoute(at, cost);
+        at.forEach(p -> r.mobAt(p[0], p[1], p[2]));
+        return r;
+    }
+
+    @Test
+    void afterAFightTheRoundGoesOnTheWayThePlayerIsHeading() {
+        for (int side : new int[] {1, -1}) {
+            FarmRoute r = circle();
+            double[] start = r.at(0);
+            r.playerAt(start[0], start[1], start[2], 1000);
+            r.next(1000);
+            // The point on that side of the start, and the way there.
+            double[] ahead = r.at(side == 1 ? 1 : 7);
+            double yaw = Math.toDegrees(Math.atan2(-(ahead[0] - start[0]), ahead[2] - start[2]));
+            r.resume(start[0], start[2], yaw, 2000);
+            assertEquals(side == 1 ? 1 : 7, r.next(2000));
+            // And on that way round, the whole lap.
+            List<Integer> lap = new ArrayList<>();
+            long now = 2000;
+            for (int k = 0; k < 7; k++) {
+                int i = r.next(now);
+                lap.add(i);
+                now += 4000;
+                r.playerAt(r.at(i)[0], r.at(i)[1], r.at(i)[2], now);
+            }
+            assertEquals(side == 1 ? List.of(1, 2, 3, 4, 5, 6, 7) : List.of(7, 6, 5, 4, 3, 2, 1), lap);
+        }
     }
 }

@@ -15,7 +15,7 @@ import java.util.List;
  * Learned while farming and never saved, as the places differ between lobbies. Times are milliseconds; knows nothing of
  * Minecraft.
  */
-final class FarmRoute {
+public final class FarmRoute {
     /** A point counts as visited from this close (blocks). */
     static final double VISIT = 6;
     /** Mobs this close (blocks) to a point are its mobs: they appear from about here. */
@@ -79,7 +79,7 @@ final class FarmRoute {
      * @param places {x, y, z} of each point, the start first
      * @param cost   blocks walked between them, by index
      */
-    FarmRoute(List<double[]> places, double[][] cost) {
+    public FarmRoute(List<double[]> places, double[][] cost) {
         places.forEach(p -> points.add(new Point(p)));
         this.cost = cost;
         floorOf = floors(places, cost);
@@ -148,7 +148,7 @@ final class FarmRoute {
     }
 
     /** A mob of the farm is at this place. */
-    void mobAt(double x, double y, double z) {
+    public void mobAt(double x, double y, double z) {
         if (points.isEmpty()) {
             return;
         }
@@ -183,7 +183,7 @@ final class FarmRoute {
     }
 
     /** The player is here now. */
-    void playerAt(double x, double y, double z, long now) {
+    public void playerAt(double x, double y, double z, long now) {
         double[] at = {x, y, z};
         for (int i = 0; i < points.size(); i++) {
             Point p = points.get(i);
@@ -200,8 +200,39 @@ final class FarmRoute {
         }
     }
 
+    /**
+     * A fight is over, somewhere off the way to the point that was next. The round goes on the way round that is ahead
+     * of the player, instead of turning back for that point; what is passed over comes at the end of the lap.
+     *
+     * @param yaw where the player is heading, degrees as Minecraft counts them
+     */
+    public void resume(double x, double z, double yaw, long now) {
+        if (floor < 0 || floors.get(floor).loop.size() < 3) {
+            return;
+        }
+        Floor f = floors.get(floor);
+        int from = lastOn(f);
+        int on = unvisited(f, from, 1, now);
+        int back = unvisited(f, from, -1, now);
+        if (on < 0) {
+            return;
+        }
+        if (cost(on, x, z, yaw) <= cost(back, x, z, yaw)) {
+            current = on;
+        } else {
+            Collections.reverse(f.loop);
+            current = back;
+        }
+    }
+
+    private double cost(int i, double x, double z, double yaw) {
+        double dx = points.get(i).at[0] - x, dz = points.get(i).at[2] - z;
+        double turn = Math.abs(Math.IEEEremainder(Math.toDegrees(Math.atan2(-dx, dz)) - yaw, 360));
+        return MobChoice.cost(Math.hypot(dx, dz), turn);
+    }
+
     /** There is no way to point {@code i} now. */
-    void failed(int i, long now) {
+    public void failed(int i, long now) {
         rest(points.get(i), now);
         if (i == current) {
             current = -1;
@@ -214,7 +245,7 @@ final class FarmRoute {
     }
 
     /** The point to walk to now, or -1 when there is nowhere to go. It stays the same until the player gets there. */
-    int next(long now) {
+    public int next(long now) {
         if (current >= 0) {
             return current;
         }
@@ -233,8 +264,14 @@ final class FarmRoute {
         current = onward(f, now);
         if (current < 0) { // a lap is done
             boolean tooSoon = f.loop.stream().anyMatch(i -> now - points.get(i).lastVisit < RESPAWN_MS);
-            // Back before the mobs are: take in more ground here first, as long as here is where mobs are.
-            if (!(tooSoon && (mobsThisLap || f.reach < 2 * EXPLORE) && grow(f))) {
+            lapStart = now;
+            // Back before the mobs are: take in more ground here first, as long as here is where mobs are. Until there is
+            // some: the same few points again would be to and fro between them.
+            while (current < 0 && tooSoon && (mobsThisLap || f.reach < 2 * EXPLORE) && grow(f)) {
+                fit(f, worth(f, now));
+                current = onward(f, now);
+            }
+            if (current < 0) {
                 int to = bestFloor(now);
                 if (to < 0) {
                     return -1;
@@ -244,15 +281,36 @@ final class FarmRoute {
                     f = floors.get(to);
                 }
             }
-            lapStart = now;
             mobsThisLap = false;
-            fit(f, worth(f, now));
-            current = onward(f, now);
-            if (current < 0 && !f.loop.isEmpty()) {
-                current = f.loop.get((lastOn(f) + 1) % f.loop.size());
+            if (current < 0) {
+                fit(f, worth(f, now));
+                current = onward(f, now);
+            }
+            if (current < 0) { // all of it was left just now
+                current = longestLeft(now);
+                if (current >= 0 && floorOf[current] != floor) {
+                    enter(floorOf[current], current, now);
+                }
             }
         }
         return current;
+    }
+
+    /** The point, on any floor, most worth the way for the time since it was left; -1 without one. */
+    private int longestLeft(long now) {
+        int here = lastVisited();
+        int best = -1;
+        double most = 0;
+        for (int i = 0; i < points.size(); i++) {
+            Point p = points.get(i);
+            double since = Math.min(1, (now - p.lastVisit) / (double) RESPAWN_MS);
+            double score = p.restUntil > now || i == here ? 0 : p.worth() * since * since / (VISIT + way(here, i));
+            if (score > most) {
+                best = i;
+                most = score;
+            }
+        }
+        return best;
     }
 
     private void enter(int to, int at, long now) {
@@ -274,8 +332,13 @@ final class FarmRoute {
         if (!mobsThisLap && done * 2 > f.loop.size() && f.reach >= 2 * EXPLORE) {
             return -1;
         }
+        return unvisited(f, from, 1, now);
+    }
+
+    /** The first point of the round not visited this lap, going {@code step} (1 or -1) from index {@code from}; or -1. */
+    private int unvisited(Floor f, int from, int step, long now) {
         for (int k = 1; k <= f.loop.size(); k++) {
-            int i = f.loop.get((from + k) % f.loop.size());
+            int i = f.loop.get(Math.floorMod(from + k * step, f.loop.size()));
             long visit = points.get(i).lastVisit;
             if (visit < lapStart && now - visit > JUST_LEFT_MS) {
                 return i;
@@ -457,7 +520,7 @@ final class FarmRoute {
     }
 
     /** The points of the current floor's round, in walking order. */
-    List<Integer> loop() {
+    public List<Integer> loop() {
         return floor < 0 ? List.of() : floors.get(floor).loop;
     }
 
@@ -470,7 +533,7 @@ final class FarmRoute {
         return floor + 1;
     }
 
-    double[] at(int i) {
+    public double[] at(int i) {
         return points.get(i).at;
     }
 

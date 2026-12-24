@@ -5,7 +5,6 @@ import io.github.bogdanvelicu.kelpie.util.hypixel.HypixelUtil;
 import io.github.bogdanvelicu.kelpie.modules.common.MacroHud;
 import io.github.bogdanvelicu.kelpie.modules.mining.MiningBlocks;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
-import io.github.bogdanvelicu.kelpie.setting.NumberSetting;
 import io.github.bogdanvelicu.kelpie.setting.StringListSetting;
 import io.github.bogdanvelicu.kelpie.util.hud.HudComponent;
 import net.minecraft.client.Minecraft;
@@ -64,8 +63,6 @@ public class DwarvenCommissionsMacro extends CommissionMacroBase {
     private final BooleanSetting attackRareGoblins = bool("Attack Rare Goblins",
             "When a Golden or Diamond Goblin shows up nearby, go and kill it, then come back to the vein.", false);
 
-    private final NumberSetting weaponSlot = number("Weapon Slot", "The hotbar slot of the weapon for mobs, 1 to 9.", 1, 1, 9, 1);
-
     private final BooleanSetting hitOnce = bool("Hit Each Mob Once",
             "Leave a mob after hitting it once and go for the next one. For weapons that kill in one hit.", false);
 
@@ -114,11 +111,6 @@ public class DwarvenCommissionsMacro extends CommissionMacroBase {
     @Override
     protected boolean sneak() {
         return sneakWhileMining.isEnabled();
-    }
-
-    @Override
-    protected int weaponSlot() {
-        return weaponSlot.getInt() - 1;
     }
 
     @Override

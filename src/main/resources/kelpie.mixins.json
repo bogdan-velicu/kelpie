@@ -4,6 +4,7 @@
   "package": "io.github.bogdanvelicu.kelpie.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "LocalPlayerMixin",
     "CameraMixin",
     "MinecraftAttackMixin",
     "MinecraftBehindScreenMixin",

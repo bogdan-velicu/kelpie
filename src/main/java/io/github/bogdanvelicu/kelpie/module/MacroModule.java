@@ -4,7 +4,9 @@ import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Base for state-machine macros. It holds the state, how long the macro has been in it, when the run started and
@@ -88,12 +90,22 @@ public abstract class MacroModule<S extends Enum<S>> extends Module {
     protected void onStop() {
     }
 
+    private static final List<Runnable> STARTED = new CopyOnWriteArrayList<>();
+
+    /** Runs {@code r} whenever a macro has started (and not stopped again right away). */
+    public static void onAnyStart(Runnable r) {
+        STARTED.add(r);
+    }
+
     @Override
     protected final void onEnable() {
         startMs = Clock.now();
         lastMessage = "";
         set(idle);
         onStart();
+        if (isEnabled()) {
+            STARTED.forEach(Runnable::run);
+        }
     }
 
     @Override

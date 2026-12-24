@@ -85,6 +85,11 @@ public abstract class Setting<T> {
     /** Serialize the current value to a string for config persistence. */
     public abstract String serialize();
 
+    /** The value as bug reports show it. */
+    public String shown() {
+        return String.valueOf(get());
+    }
+
     /** Restore the value from a serialized string. Ignores malformed input. */
     public abstract void deserialize(String raw);
 }

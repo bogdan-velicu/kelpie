@@ -10,7 +10,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
  *
  * <p>Behind the chat and the mod's own screens (ClickGUI, editors) macros carry on: the server never learns those are
  * open, and to it the player is just playing. Behind anything else (the inventory, a chest or NPC menu, the pause
- * menu, options) they pause: the server knows the inventory and menus are open (26.2 even reports opening the
+ * menu, options) they pause, the camera too: the server knows the inventory and menus are open (26.2 even reports opening the
  * player's own inventory), and walking or mining with one open is what an inventory-move check looks for. Menus a
  * macro opens itself are worked through container clicks, which need no keys.
  */
@@ -18,8 +18,11 @@ public final class ScreenPolicy {
     private ScreenPolicy() {
     }
 
-    /** Whether macros keep running with {@code screen} open ({@code null}: no screen). */
+    /** Whether macros keep running with {@code screen} open ({@code null}: no screen); never while {@link Actuation#held}. */
     public static boolean macrosRun(Screen screen) {
+        if (Actuation.held()) {
+            return false;
+        }
         if (screen == null || screen instanceof ChatScreen) {
             return true;
         }

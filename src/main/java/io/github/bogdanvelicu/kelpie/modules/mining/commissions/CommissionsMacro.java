@@ -2,13 +2,12 @@ package io.github.bogdanvelicu.kelpie.modules.mining.commissions;
 
 import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
 import io.github.bogdanvelicu.kelpie.util.path.PathSettings;
-import io.github.bogdanvelicu.kelpie.modules.common.TravelMode;
+import io.github.bogdanvelicu.kelpie.modules.common.Travel;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
 import io.github.bogdanvelicu.kelpie.module.ModuleManager;
 import io.github.bogdanvelicu.kelpie.modules.common.MacroHud;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
-import io.github.bogdanvelicu.kelpie.setting.ModeSetting;
 import io.github.bogdanvelicu.kelpie.setting.NumberSetting;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.util.hud.HudComponent;
@@ -42,12 +41,7 @@ public class CommissionsMacro extends Module {
             "Use your pickaxe ability each time it is ready while mining for a commission.", true);
 
 
-    private final ModeSetting travelMode = mode("Travel Mode",
-            "How the macro travels between spots. Walk: on foot. AOTV: Direct: clicks Instant Transmission straight "
-                    + "toward the destination through open air, re-aimed from wherever each click lands, and walks only "
-                    + "where no click gets on and the last few blocks. AOTV: Ground Route: walks the route and teleports "
-                    + "along it. AOTV: Aerial (planned flights): the older planner, flying the route's planned chains.",
-            new String[]{TravelMode.WALK, TravelMode.DIRECT, TravelMode.GROUND, TravelMode.AERIAL}, 1);
+    private final BooleanSetting allowTeleporting = shared(SharedSettings.ALLOW_TELEPORTING);
 
     private final NumberSetting manaReserve = shared(SharedSettings.MANA_RESERVE);
 
@@ -78,9 +72,9 @@ public class CommissionsMacro extends Module {
         return usePickaxeAbility.isEnabled();
     }
 
-    /** The movement rules of the chosen Travel Mode. */
+    /** The movement rules, as the player set them. */
     PathSettings travel() {
-        return TravelMode.settings(travelMode.getSelected(), manaReserve.getInt());
+        return Travel.settings(allowTeleporting.isEnabled(), manaReserve.getInt());
     }
 
     /** Whether the Dwarven macro joins a Raffle (see {@code RaffleRun}). */

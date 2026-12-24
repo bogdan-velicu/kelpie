@@ -116,4 +116,45 @@ class ConfigLoadTest {
 
         assertEquals(2.0, delay.getDouble(), 0.0);
     }
+
+    @Test
+    void theOldWeaponSlotIsDropped() throws IOException {
+        Properties props = roundTrip(
+                "config::version", "2",
+                "set::Mob Farm::Weapon Slot", "3.0",
+                "set::Mob Farm::Area Radius", "40.0",
+                "set::Dwarven Commissions Macro::Weapon Slot", "2.0");
+
+        ConfigManager.migrate(props);
+
+        assertFalse(props.stringPropertyNames().stream().anyMatch(k -> k.contains("Weapon Slot")));
+        assertEquals("40.0", props.getProperty("set::Mob Farm::Area Radius"));
+    }
+
+    private static final class Traveller extends Module {
+        final BooleanSetting teleport;
+
+        Traveller(String name, BooleanSetting teleport) {
+            super(name, Category.MISC, "Test module.");
+            this.teleport = shared(teleport);
+        }
+    }
+
+    private static boolean teleportsAfter(String... saved) throws IOException {
+        BooleanSetting teleport = new BooleanSetting("Allow Teleporting", "A switch.", true).sharedBy("All Macros");
+        ConfigManager.apply(roundTrip(saved), List.of(new Traveller("Mining Macro", teleport), new Traveller("Nucleus Route", teleport)));
+        return teleport.get();
+    }
+
+    @Test
+    void travelModesBecomeOneSwitch() throws IOException {
+        assertFalse(teleportsAfter("config::version", "2", "set::Mining Macro::Travel Mode", "0",
+                "set::Commissions Macro::Travel Mode", "0", "set::Nucleus Route::Travel Mode", "0"), "walked everywhere");
+        assertTrue(teleportsAfter("config::version", "2", "set::Mining Macro::Travel Mode", "0",
+                "set::Commissions Macro::Travel Mode", "1"), "teleported in one macro");
+        assertFalse(teleportsAfter("config::version", "3", "set::Mining Macro::Travel Mode", "0"), "a config from the version before");
+        assertTrue(teleportsAfter("config::version", "2"), "never set");
+        assertFalse(teleportsAfter("config::version", "4", "set::All Macros::Allow Teleporting", "false",
+                "set::Nucleus Route::Travel Mode", "1"), "a new config keeps its own value");
+    }
 }

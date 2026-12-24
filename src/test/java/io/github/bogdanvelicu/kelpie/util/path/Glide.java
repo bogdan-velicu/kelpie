@@ -3,7 +3,7 @@ package io.github.bogdanvelicu.kelpie.util.path;
 import java.util.List;
 
 /**
- * Steered teleport travel, the way players use Instant Transmission: click every few ticks, each time aimed from
+ * The old "AOTV: Aerial" travel mode's clicks, kept to compare {@link TravelPlanner} with. Steered teleport travel, the way players use Instant Transmission: click every few ticks, each time aimed from
  * where the last click really put you at the farthest point of the route about one range ahead, nudging the camera
  * between clicks. Each click re-aims from the true position, so the {@link Transmission} model only has to be right
  * about the next hop (and a block off in height does not matter); the planned route only says which way to go.
