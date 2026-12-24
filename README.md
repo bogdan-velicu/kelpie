@@ -62,7 +62,7 @@ To mine along a route, for example a round of gold or diamond spots:
 
 | Module | What it does | Checked |
 |---|---|---|
-| Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and goes where the next one comes back soonest. Where they spawn is learned as it goes, so it works in any Crystal Hollows lobby. | Simulation |
+| Mob Farm | Kills the mobs you name around where you start it, such as Automatons in the Lost Precursor City, and keeps walking a round of the places where they appear. The round is learned as it goes, so it works in any Crystal Hollows lobby. | Simulation |
 
 ### Experimentation Table
 

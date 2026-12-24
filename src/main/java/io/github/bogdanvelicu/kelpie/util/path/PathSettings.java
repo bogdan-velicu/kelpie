@@ -28,6 +28,11 @@ public final class PathSettings {
     public double lavaPenalty = 200.0;
     /** Extra cost of a node touching a {@link BlockClass#DANGER} block (fire, magma, cactus, …). */
     public double dangerPenalty = 10.0;
+    /**
+     * Extra cost of each block walked right beside a wall or a drop, less up to three blocks away
+     * ({@link Pathfinder.Grid#closeness}): the route keeps to the middle of a corridor, as a player does. 0 = shortest.
+     */
+    public double wallPenalty = 1.0;
     public double jumpPenalty = 0.6;
     public double fallPenaltyPerBlock = 0.25;
     /** Give up after expanding this many nodes. */
@@ -113,6 +118,11 @@ public final class PathSettings {
 
     public PathSettings dangerPenalty(double v) {
         dangerPenalty = v;
+        return this;
+    }
+
+    public PathSettings wallPenalty(double v) {
+        wallPenalty = Math.max(0, v);
         return this;
     }
 
@@ -280,6 +290,7 @@ public final class PathSettings {
         c.waterPenalty = waterPenalty;
         c.lavaPenalty = lavaPenalty;
         c.dangerPenalty = dangerPenalty;
+        c.wallPenalty = wallPenalty;
         c.jumpPenalty = jumpPenalty;
         c.fallPenaltyPerBlock = fallPenaltyPerBlock;
         c.maxNodes = maxNodes;

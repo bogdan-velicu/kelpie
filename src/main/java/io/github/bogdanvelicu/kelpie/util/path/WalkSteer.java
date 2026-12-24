@@ -476,7 +476,8 @@ public final class WalkSteer {
     /**
      * The farthest point up to {@link #LOOK_AHEAD} blocks along the path from the current node that the player can
      * walk to in a straight line: flat nodes only (no jumps or drops in between), with a clear, floored corridor
-     * as wide as the player. Falls back to the current node.
+     * as wide as the player. Around a bend it only skips path nodes while the line keeps {@link #ROOM} from walls and
+     * drops ({@link #keepsRoom}). Falls back to the path just ahead ({@link #rejoin}), or the current node.
      */
     static Vec3 lookAhead(BlockGetter level, List<PathNode> path, int index, Vec3 pos, float stepHeight) {
         PathNode first = path.get(index);
@@ -511,9 +512,107 @@ public final class WalkSteer {
                     : !clearSlope(level, pos, (int) Math.floor(pos.y + 0.01), n.center(), n.y(), stepHeight)) {
                 break;
             }
+            if (!keepsRoom(level, path, index, j, pos)) {
+                break;
+            }
             best = n.center();
         }
+        if (best.equals(first.center())) {
+            Vec3 ahead = rejoin(level, path, index, pos);
+            return ahead != null ? ahead : best;
+        }
         return best;
+    }
+
+    /** How far along the path {@link #rejoin} aims, and how far beside it the player may be for that. */
+    private static final double REJOIN_AHEAD = 3.0;
+    private static final double REJOIN_BESIDE = 2.5;
+
+    /**
+     * Where to get back onto the path once the current node is a corner already left behind: a point on the stretch
+     * after it, a little ahead of the player, that can be walked to straight. Null while the corner is still ahead.
+     * Aiming at the corner itself then would turn the player around, and around again as soon as the way on is clear.
+     */
+    private static Vec3 rejoin(BlockGetter level, List<PathNode> path, int index, Vec3 pos) {
+        if (index + 1 >= path.size()) {
+            return null;
+        }
+        PathNode a = path.get(index);
+        PathNode b = path.get(index + 1);
+        if (a.move() != PathNode.Move.WALK || b.move() != PathNode.Move.WALK || a.y() != b.y()
+                || Math.abs(pos.y - a.y()) > 0.6) {
+            return null;
+        }
+        Vec3 from = a.center();
+        double dx = b.x() - a.x();
+        double dz = b.z() - a.z();
+        double len = Math.hypot(dx, dz);
+        double along = ((pos.x - from.x) * dx + (pos.z - from.z) * dz) / len;
+        double beside = Math.abs((pos.x - from.x) * dz - (pos.z - from.z) * dx) / len;
+        if (along <= 0 || beside > REJOIN_BESIDE) {
+            return null;
+        }
+        for (double d = Math.min(len, along + REJOIN_AHEAD); d > along; d -= 0.5) {
+            Vec3 p = from.add(dx * d / len, 0, dz * d / len);
+            if (clearLine(level, pos, p, a.y())) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** Room (blocks) kept to each side of a line that leaves the path to cut a bend. */
+    static final double ROOM = 1.3;
+    /** A line this close (blocks) to the nodes it skips is the path itself, however narrow that is. */
+    static final double ON_PATH = 0.6;
+
+    /**
+     * Whether walking straight from {@code pos} to node {@code j} is fine for what it skips: it stays on the path, or it
+     * has {@link #ROOM} on both sides. The path keeps to the middle of a corridor; the shortest line the body fits
+     * through would leave it for the inner wall at every bend.
+     */
+    private static boolean keepsRoom(BlockGetter level, List<PathNode> path, int index, int j, Vec3 pos) {
+        Vec3 to = path.get(j).center();
+        double dx = to.x - pos.x;
+        double dz = to.z - pos.z;
+        double len = Math.hypot(dx, dz);
+        if (len < 1e-6) {
+            return true;
+        }
+        boolean on = true;
+        for (int i = index; i < j && on; i++) {
+            Vec3 c = path.get(i).center();
+            on = Math.abs((c.x - pos.x) * dz - (c.z - pos.z) * dx) / len <= ON_PATH;
+        }
+        if (on) {
+            return true;
+        }
+        for (double t = 1; t < len - 0.5; t += 0.5) {
+            int y = (int) Math.floor(pos.y + (to.y - pos.y) * t / len + 0.5);
+            for (int side = -1; side <= 1; side += 2) {
+                int x = (int) Math.floor(pos.x + (dx * t + side * dz * ROOM) / len);
+                int z = (int) Math.floor(pos.z + (dz * t - side * dx * ROOM) / len);
+                if (wallOrDrop(level, x, y, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Something at head height beside feet level {@code y}, or no floor for three blocks down. */
+    private static boolean wallOrDrop(BlockGetter level, int x, int y, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        if (!BlockClass.has(BlockClass.of(level.getBlockState(m.set(x, y + 1, z))), BlockClass.PASSABLE)) {
+            return true;
+        }
+        for (int d = 0; d <= 4; d++) {
+            int f = BlockClass.of(level.getBlockState(m.set(x, y - d, z)));
+            if (!BlockClass.has(f, BlockClass.PASSABLE) || BlockClass.has(f, BlockClass.WATER)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
