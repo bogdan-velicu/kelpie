@@ -400,7 +400,9 @@ public final class PathExecutor {
     private static final int MAX_LANDING_LOOKS = 50;
     /** Ticks a search waits for the player to come down at most (a fall of 60 blocks takes 40). */
     private static final int MAX_LANDING_TICKS = 80;
-    /** Whether the next search waits for the end of a fall, and for how long searches have waited. */
+    /** The last teleport click of any walk: a new walk waits for what the one before it clicked. */
+    private static final TeleportAnswer ANSWER = new TeleportAnswer();
+    /** Whether the next search waits for the end of a fall or a teleport, and for how long searches have waited. */
     private boolean falling;
     private int landingTicks;
     /** The flight the running {@link #retarget} search goes on from; null when it began where the player stood. */
@@ -577,9 +579,9 @@ public final class PathExecutor {
         Digger.stop(this);
         applyMovement();
         applyTeleports();
-        falling = !Pathfinder.floorKnown() && landingTicks < MAX_LANDING_TICKS;
+        falling = !settled() && landingTicks < MAX_LANDING_TICKS;
         if (falling) {
-            search = null; // no way starts in mid-air: look from where the fall ends
+            search = null; // no way starts in mid-air or before a teleport: look from where the player ends up
             return;
         }
         // Islands with a navigation graph plan long routes on it; elsewhere (or off the graph) the block search runs.
@@ -588,13 +590,26 @@ public final class PathExecutor {
         search = viaGraph != null ? viaGraph : Pathfinder.findAsync(start, goal, settings);
     }
 
+    /** Whether the player is where a way can start: not in mid-air, and no teleport is about to move them. */
+    private static boolean settled() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return Pathfinder.floorKnown() && (p == null || !ANSWER.due(p.position(), Clock.now()));
+    }
+
+    /** Takes back a teleport click that has not gone out yet. */
+    private void dropClick() {
+        if (InputManager.dropItemUses(this)) {
+            ANSWER.dropped();
+        }
+    }
+
     /** A planned re-plan (mana ran out or came back): not a failure, so it does not count toward maxRepaths. */
     private void replan(String why) {
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "re-plan: " + why);
         if (attempt != null) {
             attempt.count("replan");
         }
-        InputManager.dropItemUses(this);
+        dropClick();
         replans++;
         startSearch();
     }
@@ -610,7 +625,7 @@ public final class PathExecutor {
             return;
         }
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "re-path #" + repaths + ": " + why);
-        InputManager.dropItemUses(this); // a teleport queued for the old route must not fly off the new one
+        dropClick(); // a teleport queued for the old route must not fly off the new one
         startSearch();
     }
 
@@ -643,7 +658,7 @@ public final class PathExecutor {
             }
             if (falling) {
                 landingTicks++;
-                if (Pathfinder.floorKnown() || landingTicks >= MAX_LANDING_TICKS) {
+                if (settled() || landingTicks >= MAX_LANDING_TICKS) {
                     startSearch();
                 }
                 publish();
@@ -1228,6 +1243,7 @@ public final class PathExecutor {
         }
         BONUS.click(ticks, stats(p).speed());
         InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
+        ANSWER.clicked(pos, p.onGround() ? 0 : p.getDeltaMovement().y, Clock.now());
         flightLastLook = look;
         flightClickTick = ticks;
         flightClickPos = pos;
@@ -1399,6 +1415,7 @@ public final class PathExecutor {
             }
         }
         InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
+        ANSWER.clicked(p.position(), 0, Clock.now());
         clickedAt = hopTicks;
         teleportClicks++;
         if (!ether) {
@@ -1665,6 +1682,7 @@ public final class PathExecutor {
             mend.cancel(false);
             mend = null;
         }
+        dropClick();
         InputManager.releaseAll(this);
         RotationManager.cancelAll(this);
         if (restoreSlot >= 0) {

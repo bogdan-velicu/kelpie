@@ -14,6 +14,7 @@ import io.github.bogdanvelicu.kelpie.modules.mining.MiningBlocks;
 import io.github.bogdanvelicu.kelpie.modules.mining.PickaxeAbility;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.modules.common.Engage;
+import io.github.bogdanvelicu.kelpie.modules.common.FightBack;
 import io.github.bogdanvelicu.kelpie.modules.common.Weapon;
 import io.github.bogdanvelicu.kelpie.modules.common.WeaponChoice;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
@@ -234,6 +235,9 @@ public abstract class CommissionMacroBase extends Module {
     private final Set<String> skippedTasks = new HashSet<>();
     private final PickaxeAbility ability = new PickaxeAbility(this);
     private Entity goblin;
+    /** Mobs that attack while the macro mines; {@link #goblin} is one of them while {@link #hitsBack}. */
+    private final FightBack fightBack = new FightBack();
+    private boolean hitsBack;
     private int noMobTicks;
     private int claimFailures;
     private int emissaryFailures;
@@ -926,7 +930,7 @@ public abstract class CommissionMacroBase extends Module {
     }
 
     /**
-     * On titanium tasks, when no titanium is in reach: walks to stand by titanium other players left in the veins
+     * On titanium tasks, when none can be mined from here: walks to stand by titanium other players left in the veins
      * (within {@value #TITANIUM_SEEK} blocks, in the task's area, see {@link #veinTitanium}). True when a walk started.
      */
     private boolean seekTitanium(LocalPlayer p) {
@@ -949,7 +953,7 @@ public abstract class CommissionMacroBase extends Module {
                                 ? "another player's cracks near" : "another player near"));
             }
             if (task.inArea(b) && veinTitanium(level, b) && !claimed(level, p, b)) {
-                if (b.closerToCenterThan(p.getEyePosition(), reach() - 0.2)) {
+                if (miner.aimPointFor(p, b) != null && b.closerToCenterThan(p.getEyePosition(), reach() - 0.2)) {
                     return false; // the miner takes titanium first
                 }
                 found.add(b);
@@ -958,17 +962,21 @@ public abstract class CommissionMacroBase extends Module {
         if (found.isEmpty()) {
             return false;
         }
-        BlockPos spot = standSpot(level, found, b -> 1, p.position(), reach(), badStands, 0);
+        BlockPos spot = sightSpot(level, found, p.position(), reach(), badStands);
         if (spot == null) {
+            return false;
+        }
+        if (spot.closerToCenterThan(p.position().add(0, 0.5, 0), 0.6)) {
+            badStands.add(spot); // there already, and none can be aimed at: another one next time
             return false;
         }
         // Leaving the vein being mined (which makes titanium of its own) pays only for several blocks, or one close by.
         net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atBottomCenterOf(spot).add(0, 1.62, 0);
-        long inReach = found.stream().filter(b -> b.closerToCenterThan(eye, reach())).count();
-        if (inReach < 2 && spot.distToCenterSqr(p.position()) > LONE_TITANIUM * LONE_TITANIUM) {
+        if (inSight(level, found, eye, reach()) < 2 && spot.distToCenterSqr(p.position()) > LONE_TITANIUM * LONE_TITANIUM) {
             return false;
         }
         standTarget = spot;
+        standChoices = new ArrayList<>(List.of(spot));
         boolean far = spot.distToCenterSqr(p.position()) > 24 * 24;
         walker = PathExecutor.walkTo(this, Goal.block(spot), far ? travel() : new PathSettings().allowPartial(false))
                 .arriveTolerance(0.4);
@@ -1058,7 +1066,13 @@ public abstract class CommissionMacroBase extends Module {
             InputManager.selectHotbar(toolSlot);
         }
         if (task.mining()) {
-            if ((attackGoblins() || sentryWanted) && tickGoblin(p)) {
+            Entity attacker = fightBack.tick(p);
+            if (goblin == null && walker == null && attacker != null) {
+                goblin = attacker;
+                hitsBack = true;
+                startGoblin(p);
+            }
+            if ((goblin != null || goblinHome != null || attackGoblins() || sentryWanted) && tickGoblin(p, attacker)) {
                 return;
             }
             if (pickoAt != null) {
@@ -1128,10 +1142,15 @@ public abstract class CommissionMacroBase extends Module {
     /**
      * Golden / Diamond goblins: one within {@value #GOBLIN_SEEK} blocks is chased on foot and hit until it dies, runs
      * off past {@value #GOBLIN_LEASH} blocks from where mining stopped, or {@value #GOBLIN_CHASE_TICKS} ticks pass; then
-     * the macro walks back to that spot and mines on. True while it is busy with one (mining waits).
+     * the macro walks back to that spot and mines on. True while it is busy with one (mining waits). The same goes for a
+     * mob that attacks the player ({@link FightBack}), for as long as that says.
      */
-    private boolean tickGoblin(LocalPlayer p) {
-        if (goblin != null && isSentry(goblin) && !sentryWanted) {
+    private boolean tickGoblin(LocalPlayer p, Entity attacker) {
+        if (goblin != null && hitsBack && goblin.isAlive() && goblin != attacker) {
+            DebugLog.log("commissions", "leaving the attacker; back to mining");
+            dropGoblin();
+        }
+        if (goblin != null && !hitsBack && isSentry(goblin) && !sentryWanted) {
             DebugLog.log("commissions", "star sentry commission done; back to mining");
             dropGoblin();
         }
@@ -1146,21 +1165,16 @@ public abstract class CommissionMacroBase extends Module {
                 return goblinHome != null && returnHome(p);
             }
             goblin = g.get();
-            goblinTicks = 0;
-            if (goblinHome == null) {
-                goblinHome = p.blockPosition();
-            }
-            miner.stop();
-            if (walker != null) {
-                walker.cancel(); // a walk to the next stand spot; mining picks one again on the way back
-                walker = null;
-                walkTarget = null;
-                standTarget = null;
-            }
-            DebugLog.log("commissions", "chasing " + goblin.getName().getString() + " from " + goblinHome.toShortString());
+            hitsBack = false;
+            startGoblin(p);
         }
         Render3D.entityBox(goblin, 0xFFFFAA00, true);
-        Weapon weapon = weapons.hold(); // none: with the mining tool in hand
+        io.github.bogdanvelicu.kelpie.util.record.MobTag tag = hitsBack ? FightBack.tag(goblin) : null;
+        int tool = tag == null ? -1 : huntTool(tag.name());
+        if (tool >= 0) {
+            InputManager.selectHotbar(tool);
+        }
+        Weapon weapon = tool >= 0 ? null : weapons.hold(); // none: with the mining tool in hand
         if (goblinEngage == null || goblinEngage.target() != goblin) {
             if (goblinEngage != null) {
                 goblinEngage.cancel();
@@ -1174,10 +1188,31 @@ public abstract class CommissionMacroBase extends Module {
         }
         if (st != Engage.Status.MOVING && st != Engage.Status.AIMING) {
             DebugLog.log("commissions", "can't get to where the goblin can be hit; leaving it");
-            skippedGoblins.add(goblin.getId());
+            if (hitsBack) {
+                fightBack.leave();
+            } else {
+                skippedGoblins.add(goblin.getId());
+            }
             dropGoblin();
         }
         return true;
+    }
+
+    /** Mining stops for {@link #goblin}; the macro comes back to where it stood. */
+    private void startGoblin(LocalPlayer p) {
+        goblinTicks = 0;
+        if (goblinHome == null) {
+            goblinHome = p.blockPosition();
+        }
+        miner.stop();
+        if (walker != null) {
+            walker.cancel(); // a walk to the next stand spot; mining picks one again on the way back
+            walker = null;
+            walkTarget = null;
+            standTarget = null;
+        }
+        DebugLog.log("commissions", (hitsBack ? "hitting back at " : "chasing ") + goblin.getName().getString() + " from "
+                + goblinHome.toShortString());
     }
 
     /** Whether Star Sentry Puncher is open (not done) in the tab list; read every second by {@link #onTick}. */
@@ -1268,6 +1303,7 @@ public abstract class CommissionMacroBase extends Module {
     }
 
     private void resetGoblin() {
+        fightBack.reset();
         goblin = null;
         if (goblinEngage != null) {
             goblinEngage.cancel();
@@ -1507,6 +1543,66 @@ public abstract class CommissionMacroBase extends Module {
         return all.isEmpty() ? null : all.getFirst().getKey();
     }
 
+    /**
+     * The {@link #standSpot} from which the most {@code blocks} can be aimed at, not just reached: a block a few steps off
+     * may have its open sides turned away from the player. Null when none can be from anywhere.
+     */
+    static BlockPos sightSpot(net.minecraft.world.level.BlockGetter level, List<BlockPos> blocks, net.minecraft.world.phys.Vec3 from,
+                              double reach, Set<BlockPos> exclude) {
+        BlockPos best = null;
+        double bestScore = 0;
+        for (Map.Entry<BlockPos, Double> e : standSpots(level, blocks, b -> 1, from, reach, exclude, 0)) {
+            if (e.getValue() <= bestScore) {
+                break; // no more can be seen than reached
+            }
+            net.minecraft.world.phys.Vec3 feet = net.minecraft.world.phys.Vec3.atBottomCenterOf(e.getKey());
+            int seen = inSight(level, blocks, feet.add(0, 1.62, 0), reach);
+            double score = seen - 0.04 * feet.distanceTo(from);
+            if (seen > 0 && score > bestScore) {
+                best = e.getKey();
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    /** How many of {@code blocks} the crosshair can get to from {@code eye}. */
+    static int inSight(net.minecraft.world.level.BlockGetter level, List<BlockPos> blocks, net.minecraft.world.phys.Vec3 eye, double reach) {
+        int n = 0;
+        for (BlockPos b : blocks) {
+            if (b.closerToCenterThan(eye, reach - 0.2) && sideInSight(level, b, eye)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Whether a ray from {@code eye} gets to one of the block's sides: to its middle or towards a corner of it. */
+    private static boolean sideInSight(net.minecraft.world.level.BlockGetter level, BlockPos b, net.minecraft.world.phys.Vec3 eye) {
+        net.minecraft.world.phys.Vec3 middle = net.minecraft.world.phys.Vec3.atCenterOf(b);
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            net.minecraft.world.phys.Vec3 out = new net.minecraft.world.phys.Vec3(d.getStepX(), d.getStepY(), d.getStepZ());
+            if (eye.subtract(middle).dot(out) <= 0.5) {
+                continue; // that side faces away
+            }
+            for (double[] at : SIDE_POINTS) {
+                net.minecraft.world.phys.Vec3 pt = middle.add(out.scale(0.49)).add(switch (d.getAxis()) {
+                    case X -> new net.minecraft.world.phys.Vec3(0, at[0], at[1]);
+                    case Y -> new net.minecraft.world.phys.Vec3(at[0], 0, at[1]);
+                    case Z -> new net.minecraft.world.phys.Vec3(at[0], at[1], 0);
+                });
+                var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, pt, net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                if (hit.getBlockPos().equals(b)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final double[][] SIDE_POINTS = {{0, 0}, {0.3, 0.3}, {-0.3, 0.3}, {0.3, -0.3}, {-0.3, -0.3}};
+
     /** Every {@link #standSpot} candidate with a positive score, best first. */
     public static List<Map.Entry<BlockPos, Double>> standSpots(net.minecraft.world.level.BlockGetter level, List<BlockPos> blocks,
                                      java.util.function.ToIntFunction<BlockPos> weight, net.minecraft.world.phys.Vec3 from,
@@ -1565,7 +1661,7 @@ public abstract class CommissionMacroBase extends Module {
     }
 
     /** Mobs only a mining tool hurts (Hypixel: Glacite Walkers take damage from pickaxes, drills and gauntlets only). */
-    static boolean needsMiningTool(String mob) {
+    public static boolean needsMiningTool(String mob) {
         return "Glacite Walker".equals(mob);
     }
 

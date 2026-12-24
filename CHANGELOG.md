@@ -38,6 +38,11 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ### Fixed
 
+- The commission macros and the Mining Macro hit back at a mob that attacks them, such as a Star Sentry, instead of mining on
+  while they take hits. The commission macros then go back to where they were mining; the Mining Macro fights from where it stands.
+- The Mining Macro's Place Deployable knows every mining lantern, not only the Glacite Lantern and the Will-o'-wisp.
+- Titanium commissions walk round to titanium close by whose open sides face away, instead of mining mithril beside it.
+- A macro that changes its goal right after a teleport click waits for the teleport, instead of running back to where it was.
 - A walk that cut a corner no longer turns back to it when a block edge is in the way.
 - Macros no longer stop just out of reach of a mob or an NPC and stand there without hitting or clicking it.
 - The camera moves smoothly while a macro turns it: it is drawn on every frame instead of jumping twenty times a second.

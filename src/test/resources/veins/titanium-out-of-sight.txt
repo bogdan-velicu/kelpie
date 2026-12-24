@@ -1,0 +1,185 @@
+Titanium beside the player, every open side of it turned away from them
+player: 41.30 198.00 -19.57 yaw -554.2 pitch -51.3
+
+== replay: stats ==
+stats: movement speed 0.40000, jump boost 6, step height 1.20
+
+== replay: blocks ==
+box 37 194 -24 57 203 -11
+p 0 minecraft:air
+p 1 minecraft:stone
+p 2 minecraft:glowstone
+p 3 minecraft:dirt
+p 4 minecraft:cyan_terracotta
+p 5 minecraft:light_gray_carpet
+p 6 minecraft:coarse_dirt
+p 7 minecraft:polished_diorite
+p 8 minecraft:dark_prismarine
+p 9 minecraft:bedrock
+p 10 minecraft:gray_wool
+p 11 minecraft:sea_lantern
+p 12 minecraft:stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+p 13 minecraft:slime_block
+p 14 minecraft:stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+p 15 minecraft:stone_bricks
+p 16 minecraft:stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]
+p 17 minecraft:gravel
+p 18 minecraft:gray_carpet
+p 19 minecraft:spruce_log[axis=y]
+p 20 minecraft:prismarine
+p 21 minecraft:polished_andesite
+p 22 minecraft:stone_brick_stairs[facing=north,half=top,shape=straight,waterlogged=false]
+p 23 minecraft:prismarine_bricks
+p 24 minecraft:spruce_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+p 25 minecraft:spruce_fence[east=true,north=false,south=false,waterlogged=false,west=false]
+p 26 minecraft:spruce_fence_gate[facing=north,in_wall=false,open=false,powered=false]
+p 27 minecraft:spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+p 28 minecraft:dark_oak_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+p 29 minecraft:light_blue_wool
+p 30 minecraft:spruce_fence[east=true,north=false,south=true,waterlogged=false,west=false]
+p 31 minecraft:spruce_fence[east=true,north=false,south=false,waterlogged=false,west=true]
+p 32 minecraft:dark_oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+p 33 minecraft:spruce_planks
+p 34 minecraft:oak_wood[axis=y]
+p 35 minecraft:spruce_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+p 36 minecraft:spruce_fence[east=true,north=false,south=true,waterlogged=false,west=true]
+p 37 minecraft:spruce_fence[east=false,north=true,south=false,waterlogged=false,west=false]
+p 38 minecraft:player_head[powered=false,rotation=1]
+p 39 minecraft:torch
+p 40 minecraft:dark_oak_stairs[facing=east,half=top,shape=straight,waterlogged=false]
+r 194 -24 1*21
+r 194 -23 1*21
+r 194 -22 1*21
+r 194 -21 1*21
+r 194 -20 1*21
+r 194 -19 1*21
+r 194 -18 1*21
+r 194 -17 1*21
+r 194 -16 1*21
+r 194 -15 1*21
+r 194 -14 1*21
+r 194 -13 1*21
+r 194 -12 1*21
+r 194 -11 1*21
+r 195 -24 1*21
+r 195 -23 1*21
+r 195 -22 1*21
+r 195 -21 1*21
+r 195 -20 1*12 2*2 1*7
+r 195 -19 1*12 2*2 1*6 3*1
+r 195 -18 1*20 3*1
+r 195 -17 1*18 3*3
+r 195 -16 1*17 3*4
+r 195 -15 1*11 3*1 1*1 3*2 1*1 3*5
+r 195 -14 1*10 3*11
+r 195 -13 1*11 3*1 1*1 3*2 1*2 3*2 1*2
+r 195 -12 1*21
+r 195 -11 1*21
+r 196 -24 1*15 4*1 1*4 4*1
+r 196 -23 1*16 4*1 1*1 4*2 1*1
+r 196 -22 1*9 4*1 1*2 4*1 1*1 4*1 1*6
+r 196 -21 1*21
+r 196 -20 1*5 4*2 1*1 4*1 1*3 5*2 1*6 3*1
+r 196 -19 1*12 5*2 1*6 3*1
+r 196 -18 1*19 6*2
+r 196 -17 1*17 3*1 6*1 3*2
+r 196 -16 1*6 4*1 1*8 3*6
+r 196 -15 1*10 3*2 6*4 3*2 6*1 3*2
+r 196 -14 1*2 4*1 1*7 3*3 6*2 3*3 6*2 3*1
+r 196 -13 1*10 3*2 6*1 3*3 6*2 3*2 1*1
+r 196 -12 1*2 4*1 1*18
+r 196 -11 1*1 4*1 1*19
+r 197 -24 1*14 7*2 8*1 9*3 8*1
+r 197 -23 1*8 4*5 1*1 10*1 4*2 10*2 11*1 9*1
+r 197 -22 1*4 10*1 1*3 4*3 7*1 4*4 10*2 4*1 10*1 1*1
+r 197 -21 1*4 9*1 10*1 4*2 10*2 7*1 1*1 4*1 1*1 4*1 1*1 4*2 1*3
+r 197 -20 1*4 9*1 11*1 4*4 1*1 12*1 13*2 14*1 1*3 15*1 1*2
+r 197 -19 1*4 8*1 10*1 4*1 1*1 4*1 1*2 12*1 13*2 14*1 1*2 15*3 1*1
+r 197 -18 1*5 10*2 1*5 16*2 1*2 17*1 1*1 15*2 1*1
+r 197 -17 1*5 4*2 1*7 17*4 1*3
+r 197 -16 1*5 4*1 10*2 1*5 17*8
+r 197 -15 1*1 8*1 4*1 1*1 4*3 1*1 17*1 1*1 15*1 1*3 15*1 1*2 17*4
+r 197 -14 1*1 8*1 4*1 10*1 1*13 15*1 17*3
+r 197 -13 1*1 8*1 11*1 1*5 17*1 1*7 15*1 1*1 17*3
+r 197 -12 1*1 4*2 7*1 1*4 17*4 1*3 15*1 1*2 17*1 1*2
+r 197 -11 4*1 7*2 1*4 17*4 1*10
+r 198 -24 1*8 4*1 1*1 4*2 8*2 0*7
+r 198 -23 1*3 9*1 11*1 1*2 4*2 10*1 4*2 10*2 0*5 18*1 0*1
+r 198 -22 1*3 9*2 10*1 4*2 7*1 10*1 0*3 19*1 0*4 19*1 0*2
+r 198 -21 1*3 20*1 0*2 4*2 0*3 21*1 22*2 21*1 0*6
+r 198 -20 1*3 9*1 0*1 18*1 0*1 4*1 0*13
+r 198 -19 1*3 23*1 0*17
+r 198 -18 1*4 8*1 0*16
+r 198 -17 1*4 4*1 10*1 0*15
+r 198 -16 1*1 8*1 1*1 4*2 10*1 0*15
+r 198 -15 8*1 0*1 10*1 4*3 0*15
+r 198 -14 7*1 0*20
+r 198 -13 8*1 0*1 18*1 0*18
+r 198 -12 1*1 7*1 0*19
+r 198 -11 4*1 0*17 19*1 24*1 0*1
+r 199 -24 1*3 23*1 9*1 1*2 4*3 10*2 0*9
+r 199 -23 1*2 9*1 0*1 18*1 10*1 4*2 10*1 0*12
+r 199 -22 1*2 9*1 0*2 9*1 4*2 19*1 0*4 19*1 0*4 19*1 0*2
+r 199 -21 1*2 23*1 0*8 25*1 26*2 24*1 0*6
+r 199 -20 1*3 9*1 0*17
+r 199 -19 1*3 9*1 0*17
+r 199 -18 1*3 10*1 0*17
+r 199 -17 1*1 8*1 1*1 4*1 10*1 0*16
+r 199 -16 23*1 0*1 10*1 4*1 7*1 0*16
+r 199 -15 20*1 0*2 10*1 0*17
+r 199 -14 23*1 0*20
+r 199 -13 8*1 0*20
+r 199 -12 4*1 10*1 0*19
+r 199 -11 0*18 19*1 24*1 0*1
+r 200 -24 1*2 9*1 0*2 8*1 4*2 10*2 0*11
+r 200 -23 1*2 9*1 0*3 4*1 0*14
+r 200 -22 1*2 9*1 0*3 4*1 0*1 19*1 0*4 19*1 0*4 19*1 0*2
+r 200 -21 1*2 9*1 0*8 27*1 0*2 27*1 0*6
+r 200 -20 1*3 8*1 0*17
+r 200 -19 1*3 9*1 0*17
+r 200 -18 1*4 10*1 0*16
+r 200 -17 1*1 23*1 7*1 4*2 0*16
+r 200 -16 20*1 0*2 10*1 0*17
+r 200 -15 20*1 0*20
+r 200 -14 23*1 0*20
+r 200 -13 1*1 10*1 0*19
+r 200 -12 1*1 0*20
+r 200 -11 0*18 19*1 24*1 0*1
+r 201 -24 1*2 9*1 0*3 10*1 0*14
+r 201 -23 1*2 23*1 0*18
+r 201 -22 1*2 9*1 0*5 19*1 28*1 0*3 19*1 0*3 25*1 19*1 28*1 0*1
+r 201 -21 1*3 8*1 0*7 27*1 0*2 27*1 0*6
+r 201 -20 1*3 10*1 0*17
+r 201 -19 1*4 10*1 0*16
+r 201 -18 1*1 23*1 8*1 1*1 4*1 0*16
+r 201 -17 20*1 0*2 10*1 4*1 0*16
+r 201 -16 29*1 0*20
+r 201 -15 20*1 0*20
+r 201 -14 1*1 8*1 0*19
+r 201 -13 1*1 10*1 0*19
+r 201 -11 0*17 30*1 19*1 31*1 24*1
+r 202 -24 1*2 20*1 0*18
+r 202 -23 1*2 23*1 0*18
+r 202 -22 1*3 9*1 0*4 19*1 32*1 28*1 0*2 19*1 0*2 25*1 31*1 19*1 32*1 28*1
+r 202 -21 1*3 10*1 0*7 25*1 26*2 24*1 0*6
+r 202 -20 1*3 4*1 10*1 0*16
+r 202 -19 1*1 23*1 8*1 1*1 7*1 0*16
+r 202 -18 20*1 0*2 7*1 10*1 0*16
+r 202 -17 29*1 0*20
+r 202 -16 20*1 0*20
+r 202 -15 1*1 23*1 0*19
+r 202 -14 1*2 10*1 0*18
+r 202 -13 4*1 10*1 0*19
+r 202 -11 0*12 33*1 34*2 35*2 34*1 19*1 36*1 24*1
+r 203 -24 1*2 23*1 0*18
+r 203 -23 1*3 8*1 0*17
+r 203 -22 1*3 10*1 0*4 19*1 0*1 32*1 28*1 0*1 19*1 36*1 31*3 19*1 0*1 32*1
+r 203 -21 1*3 10*1 0*7 27*1 0*2 37*1 0*6
+r 203 -20 1*2 4*2 0*17
+r 203 -19 1*1 20*1 8*1 7*1 4*1 0*16
+r 203 -18 29*1 0*3 4*1 0*16
+r 203 -17 29*1 0*20
+r 203 -16 1*1 23*1 0*19
+r 203 -15 1*1 8*1 0*19
+r 203 -14 1*2 10*1 0*18
+r 203 -11 0*14 38*1 0*2 39*1 19*1 24*1 40*1
