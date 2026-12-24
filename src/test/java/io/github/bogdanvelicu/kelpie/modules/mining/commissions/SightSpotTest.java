@@ -13,8 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** From a run that mined mithril for minutes beside five titanium blocks, none with an open side towards the player. */
@@ -36,12 +35,13 @@ class SightSpotTest {
         assertEquals(0, CommissionMacroBase.inSight(r.world(), TITANIUM, eye, REACH), "none in sight");
 
         Set<BlockPos> bad = new HashSet<>();
-        BlockPos spot = CommissionMacroBase.sightSpot(r.world(), TITANIUM, r.player(), REACH, bad);
-        assertNotNull(spot);
+        List<BlockPos> spots = CommissionMacroBase.sightSpots(r.world(), TITANIUM, r.player(), REACH, bad);
+        assertFalse(spots.isEmpty());
+        BlockPos spot = spots.getFirst();
         Vec3 there = Vec3.atBottomCenterOf(spot);
         assertTrue(CommissionMacroBase.inSight(r.world(), TITANIUM, there.add(0, 1.62, 0), REACH) >= 1);
         assertTrue(there.distanceTo(r.player()) < 8, "a few steps, not " + spot);
         bad.add(spot);
-        assertNotEquals(spot, CommissionMacroBase.sightSpot(r.world(), TITANIUM, r.player(), REACH, bad), "another one once that failed");
+        assertFalse(CommissionMacroBase.sightSpots(r.world(), TITANIUM, r.player(), REACH, bad).contains(spot), "others once that failed");
     }
 }

@@ -91,8 +91,8 @@ final class TravelPlanner {
         if (than.status() != PathResult.Status.FOUND) {
             return true;
         }
-        double t = TravelClock.time(g, than.nodes()).ticks();
-        return TravelClock.time(g, r.nodes()).ticks() < t - Math.max(MIN_SAVING, MIN_SHARE * t);
+        double t = TravelClock.time(g, than.nodes()).ticks() + TravelClock.turningBack(than.nodes());
+        return TravelClock.time(g, r.nodes()).ticks() + TravelClock.turningBack(r.nodes()) < t - Math.max(MIN_SAVING, MIN_SHARE * t);
     }
 
     /** {@code run} (on foot, or any other plan), or a mixed way that is clearly faster. */
@@ -101,7 +101,7 @@ final class TravelPlanner {
         if (gets && run.nodes().size() < 2) {
             return run;
         }
-        double ticks = gets ? TravelClock.time(g, run.nodes()).ticks() : Double.MAX_VALUE;
+        double ticks = gets ? TravelClock.time(g, run.nodes()).ticks() + TravelClock.turningBack(run.nodes()) : Double.MAX_VALUE;
         if (gets && !worthLooking(g.s, start, run, ticks)) {
             return timed(g, run);
         }
@@ -126,10 +126,11 @@ final class TravelPlanner {
             }
             if (r.status() == PathResult.Status.FOUND) {
                 TravelClock.Time t = TravelClock.time(g, r.nodes());
+                double takes = t.ticks() + TravelClock.turningBack(r.nodes());
                 if (t.hops() > 0 && affordable(g.s, r.nodes()) && (best == run && !gets
-                        || t.ticks() < (best == run ? ticks - Math.max(MIN_SAVING, MIN_SHARE * ticks) : bestTicks))) {
+                        || takes < (best == run ? ticks - Math.max(MIN_SAVING, MIN_SHARE * ticks) : bestTicks))) {
                     best = r;
-                    bestTicks = t.ticks();
+                    bestTicks = takes;
                     bestPrice = price;
                 }
             } else if (r.usable() && !gets && best == run && nearer(goal, r, run)) {
@@ -423,7 +424,8 @@ final class TravelPlanner {
                 edges.clear();
                 grid.neighbours(n.x, n.y, n.z, edges);
                 for (Pathfinder.Edge e : edges) {
-                    reach(node(e.x(), e.y(), e.z(), false), n, n.g + e.cost() * runFactor, e.move(), 0, 0);
+                    double back = n.move == PathNode.Move.FLIGHT ? turnBack(n, e.x() - n.x, e.z() - n.z) : 0;
+                    reach(node(e.x(), e.y(), e.z(), false), n, n.g + e.cost() * runFactor + back, e.move(), 0, 0);
                 }
                 if (grid.floor(n.x, n.y, n.z) && !grid.water(n.x, n.y, n.z)
                         && hasMana(n) && launched.add(BlockPos.asLong(Math.floorDiv(n.x, 3), n.y >> 1, Math.floorDiv(n.z, 3)))) {
@@ -493,13 +495,12 @@ final class TravelPlanner {
             double z = n.z + 0.5;
             double y = n.air ? n.y : n.y - 1 + BlockClass.top(grid.snap.get(n.x, n.y - 1, n.z));
             double[] came = n.air ? Transmission.dir(n.yaw, n.pitch) : null;
-            boolean climb = hint.getY() - n.y >= s.flightRange;
             for (int i = 0; i < YAWS; i++) {
                 float yaw = i * 360f / YAWS;
                 for (float pitch : PITCHES) {
                     hop(n, x, y, z, came, yaw, pitch);
                 }
-                if (climb && (i & 1) == 0) {
+                if ((i & 1) == 0) { // out of a pit too, whatever the goal's height: at a flat pitch it is climbed to and fro
                     hop(n, x, y, z, came, yaw, STEEP);
                 }
             }
@@ -535,6 +536,15 @@ final class TravelPlanner {
             }
         }
 
+        /** What going on along (dx, dz) from {@code n} costs for turning back, in blocks. */
+        private double turnBack(Node n, double dx, double dz) {
+            if (n.air || n.move == PathNode.Move.FLIGHT) {
+                double[] came = Transmission.dir(n.yaw, 0);
+                return s.blocks(TravelClock.turnBack(came[0], came[2], dx, dz));
+            }
+            return n.parent == null ? 0 : s.blocks(TravelClock.turnBack(n.x - n.parent.x, n.z - n.parent.z, dx, dz));
+        }
+
         private static float pitch(double flat, double up) {
             return (float) Math.clamp(-Math.toDegrees(Math.atan2(up, flat)), -85, 60);
         }
@@ -553,7 +563,7 @@ final class TravelPlanner {
             if (moved < MIN_HOP) {
                 return;
             }
-            double cost = n.g + hopCost + s.blocks(came == null ? TravelClock.TAKE_OFF + TAKE_OFF_MARGIN : TravelClock.bend(turn));
+            double cost = n.g + hopCost + s.blocks(came == null ? TravelClock.TAKE_OFF + TAKE_OFF_MARGIN : TravelClock.bend(turn)) + turnBack(n, d[0], d[2]);
             Node m = node(l[0], l[1], l[2], true);
             if (m.closed || cost >= m.g || cost + m.h * 0.8 > bound
                     || !Transmission.roomy(grid.free, x, y, z, d, moved - 0.5, Transmission.MARGIN)) {
