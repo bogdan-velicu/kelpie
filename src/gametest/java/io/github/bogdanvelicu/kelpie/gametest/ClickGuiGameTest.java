@@ -58,8 +58,8 @@ public class ClickGuiGameTest implements FabricClientGameTest {
 
             // ── Each style with a few presets ──
             String[][] shots = {
-                    {"panels", "kelpie-dark"}, {"panels", "ocean"}, {"panels", "high-contrast"},
-                    {"sidebar", "kelpie-dark"}, {"sidebar", "kelpie-light"}, {"sidebar", "midnight-purple"},
+                    {"panels", "kelpie-dark"}, {"panels", "ocean"}, {"panels", "high-contrast"}, {"panels", "monochrome"},
+                    {"sidebar", "kelpie-dark"}, {"sidebar", "kelpie-light"}, {"sidebar", "midnight-purple"}, {"sidebar", "monochrome"},
                     {"spotlight", "kelpie-dark"}, {"spotlight", "terminal"}, {"spotlight", "ocean"}};
             for (String[] s : shots) {
                 context.runOnClient(mc -> {

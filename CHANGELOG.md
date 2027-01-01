@@ -5,6 +5,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- A black and white theme, Monochrome.
+
 ### Fixed
 
 - Minecraft 26.4: the Kelpie menu takes your clicks as it should. In 0.1.0 and 0.2.0 a left click did what a right click does, and

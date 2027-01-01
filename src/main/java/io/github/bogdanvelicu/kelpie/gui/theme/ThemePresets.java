@@ -88,6 +88,30 @@ public final class ThemePresets {
             t.backdropColor = 0xFF001220;
             t.backdropDim = 0.4f;
         });
+        add("monochrome", "Monochrome", t -> {
+            set(t, BACKGROUND, 0xFA0A0A0A);
+            set(t, PANEL, 0xFF121212);
+            set(t, HEADER, 0xFFFFFFFF);
+            set(t, HEADER_TEXT, 0xFF000000);
+            set(t, ACCENT, 0xFFFFFFFF);
+            set(t, MODULE_ENABLED, 0xFFFFFFFF);
+            set(t, MODULE_DISABLED, 0xFFA6A6A6);
+            set(t, TEXT, 0xFFEDEDED);
+            set(t, MUTED_TEXT, 0xFF8F8F8F);
+            set(t, OUTLINE, 0xFF2E2E2E);
+            set(t, HOVER, 0x1AFFFFFF);
+            set(t, SLIDER_TRACK, 0xFF2A2A2A);
+            set(t, SLIDER_FILL, 0xFFFFFFFF);
+            set(t, TOGGLE_OFF, 0xFF3D3D3D);
+            set(t, SHADOW, 0x90000000);
+            t.panelRadius = 3;
+            t.cornerRadius = 2;
+            t.outline = true;
+            t.textShadow = false; // smears black text on the white headers
+            t.enabledStyle = Theme.EnabledStyle.BAR;
+            t.toggleStyle = Theme.ToggleStyle.CHECKBOX; // a switch's knob is white: lost on a white "on"
+            t.backdropDim = 0.6f;
+        });
         add("high-contrast", "High Contrast", t -> {
             set(t, BACKGROUND, 0xFF000000);
             set(t, PANEL, 0xFF000000);
