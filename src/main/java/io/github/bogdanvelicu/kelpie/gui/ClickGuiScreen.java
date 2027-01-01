@@ -563,7 +563,7 @@ public class ClickGuiScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         mouseX = event.x();
         mouseY = event.y();
-        int btn = event.button();
+        int btn = button(event.button());
         if (binding != null) {
             binding = null; // clicking anywhere cancels key capture
         }
@@ -575,6 +575,16 @@ public class ClickGuiScreen extends Screen {
             }
         }
         return true; // never click through to the world
+    }
+
+    /** 0 left, 1 right, 2 middle, as the menu counts them: the game's own numbers are others on 26.4 (SDL) than on 26.2 (GLFW). */
+    private static int button(int games) {
+        return switch (games) {
+            case com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT -> 0;
+            case com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT -> 1;
+            case com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE -> 2;
+            default -> 3;
+        };
     }
 
     @Override

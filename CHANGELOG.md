@@ -5,6 +5,11 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Fixed
+
+- Minecraft 26.4: the Kelpie menu takes your clicks as it should. In 0.1.0 and 0.2.0 a left click did what a right click does, and
+  a right click did nothing useful.
+
 ## [0.2.0] - 2026-12-24
 
 The first slayer macro, a new way to travel, and fixes from playing. All playing has been on Minecraft 26.2.

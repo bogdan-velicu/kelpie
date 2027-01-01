@@ -145,11 +145,11 @@ public class ClickGuiGameTest implements FabricClientGameTest {
             double scale = guiScale(context);
             context.getInput().setCursorPos((header[0] + 20) * scale, (header[1] + 4) * scale);
             context.waitTick();
-            context.getInput().holdMouse(0);
+            context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTick();
             context.getInput().setCursorPos((header[0] + 20 + 30) * scale, (header[1] + 4 + 12) * scale);
             context.waitTick();
-            context.getInput().releaseMouse(0);
+            context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTicks(2);
             int[] moved = rect(context, "panel:SKILLS");
             check(moved[0] == header[0] + 30 && moved[1] == header[1] + 12,
@@ -291,12 +291,12 @@ public class ClickGuiGameTest implements FabricClientGameTest {
             int[] sv = rect(context, "editor:sv");
             context.getInput().setCursorPos((sv[0] + sv[2] * 0.9) * scale, (sv[1] + sv[3] * 0.1) * scale);
             context.waitTick();
-            context.getInput().pressMouse(0);
+            context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTicks(2);
             int[] hue = rect(context, "editor:hue");
             context.getInput().setCursorPos((hue[0] + hue[2] / 2.0) * scale, (hue[1] + hue[3] * 0.33) * scale);
             context.waitTick();
-            context.getInput().pressMouse(0);
+            context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
             context.waitTicks(3);
             int accentAfter = context.computeOnClient(mc -> ThemeManager.current().color(ThemeColor.ACCENT));
             check(accentAfter != accentBefore, "Editor: SV/hue picking changes the accent live");
@@ -485,7 +485,8 @@ public class ClickGuiGameTest implements FabricClientGameTest {
         double s = guiScale(context);
         context.getInput().setCursorPos((r[0] + r[2] / 2.0) * s, (r[1] + r[3] / 2.0) * s);
         context.waitTick();
-        context.getInput().pressMouse(button);
+        context.getInput().pressMouse(button == 0 ? com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT
+                : com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT); // other numbers on 26.4 than on 26.2
         context.waitTicks(3);
     }
 
@@ -498,13 +499,13 @@ public class ClickGuiGameTest implements FabricClientGameTest {
         double cy = (r[1] + r[3] - 3) * s;
         context.getInput().setCursorPos((r[0] + r[2] * from) * s, cy);
         context.waitTick();
-        context.getInput().holdMouse(0);
+        context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTick();
         context.getInput().setCursorPos((r[0] + r[2] * (from + to) / 2) * s, cy);
         context.waitTick();
         context.getInput().setCursorPos((r[0] + r[2] * to) * s, cy);
         context.waitTick();
-        context.getInput().releaseMouse(0);
+        context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(3);
     }
 
