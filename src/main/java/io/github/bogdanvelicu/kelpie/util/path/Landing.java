@@ -19,7 +19,7 @@ import java.util.List;
 final class Landing {
     /** How far from the edge a drop is looked at, blocks: enough to brake from the highest walking speeds. */
     static final double NEAR = 4.5;
-    /** How far from the middle of the path a landing may be, blocks. */
+    /** How far from the middle of the path a landing may be, blocks, unless the way on is open from there ({@link #goesOn}). */
     private static final double OFF_PATH = 0.75;
     private static final int MAX_TICKS = 40;
     /** How far down a slope (blocks along the path) a landing still counts as on the way. */
@@ -224,7 +224,7 @@ final class Landing {
             }
             if (sim.onGround && sim.y < top) {
                 double off = slopeEnd > index ? offSlope(sim, slopeEnd) : off(sim, usual);
-                if (off > OFF_PATH) {
+                if (off > OFF_PATH && !(usual && goesOn(sim, off))) {
                     return FELL + off;
                 }
                 for (int s = 0; s < SETTLE; s++) {
@@ -241,6 +241,23 @@ final class Landing {
         }
         // Short of the edge: the nearer the better.
         return STAYED + 10 * Math.hypot(target.x() + 0.5 - sim.x, target.z() + 0.5 - sim.z);
+    }
+
+    /** How far beside the path a player running on may come down, blocks, when the way on is open from there. Further off, the walk misses that it got past the drop. */
+    private static final double BESIDE = 1;
+
+    /** Down on the landing's level, beside the path, with a straight walk to it or to what follows: as good as on it. */
+    private boolean goesOn(MoveSim sim, double off) {
+        if (off > BESIDE || Math.abs(sim.y - target.y()) > 0.6) {
+            return false;
+        }
+        Vec3 at = sim.position();
+        for (int i = Math.min(path.size() - 1, index + 3); i >= index; i--) {
+            if (path.get(i).y() == target.y() && WalkSteer.clearLine(world, at, path.get(i).center(), target.y())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The last node of the slope the path goes on down from the landing, no further than a run carries; the landing if none. */

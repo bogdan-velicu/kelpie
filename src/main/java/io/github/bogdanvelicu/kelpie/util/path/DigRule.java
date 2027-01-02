@@ -72,12 +72,25 @@ public final class DigRule {
 
     /** Whether the block at (x, y, z) may be dug: no fluid would run in, and nothing falls after it. */
     boolean allows(BlockSnapshot snap, int x, int y, int z) {
-        if (!kind(snap.get(x, y, z)) || refused.contains(BlockPos.asLong(x, y, z)) || excepted(x, y, z)) {
+        return allows(snap::get, x, y, z);
+    }
+
+    /** As the search sees it, for a place in the world as it is now. */
+    public boolean allows(BlockGetter level, BlockPos pos) {
+        return allows((x, y, z) -> level.getBlockState(new BlockPos(x, y, z)), pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    private interface States {
+        BlockState at(int x, int y, int z);
+    }
+
+    private boolean allows(States snap, int x, int y, int z) {
+        if (!kind(snap.at(x, y, z)) || refused.contains(BlockPos.asLong(x, y, z)) || excepted(x, y, z)) {
             return false;
         }
-        BlockState above = snap.get(x, y + 1, z);
-        return above != null && !(above.getBlock() instanceof FallingBlock) && dry(above) && dry(snap.get(x + 1, y, z))
-                && dry(snap.get(x - 1, y, z)) && dry(snap.get(x, y, z + 1)) && dry(snap.get(x, y, z - 1));
+        BlockState above = snap.at(x, y + 1, z);
+        return above != null && !(above.getBlock() instanceof FallingBlock) && dry(above) && dry(snap.at(x + 1, y, z))
+                && dry(snap.at(x - 1, y, z)) && dry(snap.at(x, y, z + 1)) && dry(snap.at(x, y, z - 1));
     }
 
     private static boolean dry(BlockState state) {

@@ -111,7 +111,7 @@ public final class NavPlanner {
     static PathResult plan(NavGraph g, BlockSnapshot snap, BlockPos start, Goal goal, PathSettings s,
                            BooleanSupplier cancelled, long t0) {
         PathSettings walk = s.copy();
-        walk.flight(0, 0);
+        walk.flight(0, 0).warp(0, 0);
         walk.allowPartial = false;
         // The graph's edges are priced by length alone, so the ways onto and off it are too.
         Pathfinder.Grid grid = new Pathfinder.Grid(snap, walk.copy().wallPenalty(0));

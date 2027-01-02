@@ -25,12 +25,17 @@ public final class Raycast {
 
     /** The block hit looking along {@code rotation} within {@code reach} blocks (outline shapes), or null. */
     public static BlockHitResult block(Rotation rotation, double reach) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p == null ? null : block(p.getEyePosition(), rotation, reach);
+    }
+
+    /** The same looking from {@code eye}. */
+    public static BlockHitResult block(Vec3 eye, Rotation rotation, double reach) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || rotation == null) {
             return null;
         }
-        Vec3 eye = p.getEyePosition();
         Vec3 end = eye.add(rotation.direction().scale(reach));
         BlockHitResult hit = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE,
                 ClipContext.Fluid.NONE, p));
@@ -65,6 +70,15 @@ public final class Raycast {
         Predicate<Entity> pred = e -> !e.isSpectator() && e.isPickable() && e != p
                 && (filter == null || filter.test(e));
         return ProjectileUtil.getEntityHitResult(p, from, end, sweep, pred, reach * reach);
+    }
+
+    /**
+     * The entity a left click asked for now will meet: from where the player is by now, while {@link #current} is from
+     * before this tick's step, a block back at full speed. Null for a block or nothing.
+     */
+    public static EntityHitResult ahead() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p == null ? null : entity(new Rotation(p.getYRot(), p.getXRot()), entityReach(), null);
     }
 
     /** What the player's current rotation hits (block or entity) within the vanilla interaction ranges. */

@@ -2,6 +2,7 @@ package io.github.bogdanvelicu.kelpie.util.rotation;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -9,6 +10,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -37,14 +39,29 @@ public final class AimPoint {
         AABB box = e.getBoundingBox();
         AABB level = eyeLevel(eye, box);
         Vec3 q = nearCrosshair(eye, look, level);
-        if (q.distanceTo(eye) <= reach && clear(p.level(), eye, q)) {
+        List<AABB> dying = dying(p, e, reach);
+        if (q.distanceTo(eye) <= reach && free(eye, q, dying) && clear(p.level(), eye, q)) {
             return q;
         }
-        Vec3 v = visibleNear(p.level(), eye, look, level, reach);
+        Vec3 v = visibleNear(p.level(), eye, look, level, reach, dying);
         if (v == null) {
-            v = visibleNear(p.level(), eye, look, box, reach);
+            v = visibleNear(p.level(), eye, look, box, reach, dying);
+        }
+        if (v == null && !dying.isEmpty()) {
+            v = visibleNear(p.level(), eye, look, box, reach, List.of());
         }
         return v != null ? v : box.getCenter();
+    }
+
+    /** The boxes of mobs near that are dying: they take the click meant for one behind them. */
+    private static List<AABB> dying(LocalPlayer p, Entity e, double reach) {
+        return p.level().getEntities(p, p.getBoundingBox().inflate(Math.min(reach, 6)),
+                o -> o != e && o instanceof LivingEntity l && l.isDeadOrDying() && o.isPickable()).stream().map(Entity::getBoundingBox).toList();
+    }
+
+    /** Whether none of {@code boxes} is between {@code eye} and {@code point}. */
+    static boolean free(Vec3 eye, Vec3 point, List<AABB> boxes) {
+        return boxes.stream().noneMatch(b -> b.contains(eye) || b.clip(eye, point).isPresent());
     }
 
     /**
@@ -87,7 +104,7 @@ public final class AimPoint {
     }
 
     /** Of points spread over {@code box}, the one in reach and in sight nearest the crosshair's direction; or null. */
-    static Vec3 visibleNear(BlockGetter level, Vec3 eye, Vec3 look, AABB box, double reach) {
+    static Vec3 visibleNear(BlockGetter level, Vec3 eye, Vec3 look, AABB box, double reach, List<AABB> dying) {
         Vec3 dir = look.normalize();
         Vec3 best = null;
         double bestCos = -2;
@@ -102,7 +119,7 @@ public final class AimPoint {
                         continue;
                     }
                     double cos = to.dot(dir) / len;
-                    if (cos > bestCos && clear(level, eye, pt)) {
+                    if (cos > bestCos && free(eye, pt, dying) && clear(level, eye, pt)) {
                         best = pt;
                         bestCos = cos;
                     }

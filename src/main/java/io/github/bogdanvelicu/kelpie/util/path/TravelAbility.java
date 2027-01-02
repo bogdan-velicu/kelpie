@@ -79,7 +79,11 @@ public interface TravelAbility {
      * Sneak + right click: onto the top of the block looked at, within reach, from the sneaking eye. Refused when the
      * look reaches no block, or the two blocks above the target are not free.
      */
-    record Etherwarp(double range) implements TravelAbility {
+    record Etherwarp(double range, double eye) implements TravelAbility {
+        Etherwarp(double range) {
+            this(range, WarpEye.height());
+        }
+
         @Override
         public String name() {
             return "Etherwarp";
@@ -98,7 +102,7 @@ public interface TravelAbility {
         @Override
         public int[] land(Transmission.Free g, double x, double y, double z, float yaw, float pitch) {
             double[] d = Transmission.dir(yaw, pitch);
-            double ey = y + TeleportPlanner.SNEAK_EYE;
+            double ey = y + eye;
             for (double t = Transmission.STEP; t <= range + 1e-9; t += Transmission.STEP) {
                 int bx = (int) Math.floor(x + d[0] * t);
                 int by = (int) Math.floor(ey + d[1] * t);

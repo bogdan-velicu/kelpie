@@ -122,6 +122,12 @@ public final class RouteWalker {
             }
             walker = PathExecutor.walkTo(owner, Goal.near(w, radius()), settings).arriveTolerance(TOLERANCE);
         }
+        var p = Minecraft.getInstance().player;
+        if (at(w) && p.onGround()) { // near enough to go on from: no need to step onto the very block
+            walker.cancel();
+            walker = null;
+            return Status.ARRIVED;
+        }
         if (walker.isDone()) {
             PathExecutor done = walker;
             walker = null;

@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,6 +53,10 @@ final class TravelPlanner {
     private static final int YAWS = 16;
     private static final float[] PITCHES = {-30f, -10f, 5f, 25f};
     private static final float STEEP = -62f;
+    /** Looks an Etherwarp is tried along from one spot, and the shortest one worth its mana (blocks). */
+    private static final int WARP_YAWS = 24;
+    private static final float[] WARP_PITCHES = {-40f, -22f, -9f, 2f, 7f, 14f, 26f, 45f};
+    private static final int MIN_WARP = 10;
     /** Landings proposed along the line, and the most of them aimed at from one spot. */
     private static final int PROPOSALS = 60;
     private static final int PROPOSALS_AIMED = 6;
@@ -60,10 +65,10 @@ final class TravelPlanner {
     }
 
     static PathResult plan(BlockSnapshot snap, BlockPos start, Goal goal, PathSettings s, BooleanSupplier cancelled, long t0) {
-        PathSettings foot = s.copy().flight(0, 0);
+        PathSettings foot = s.copy().flight(0, 0).warp(0, 0);
         PathResult run = Pathfinder.search(snap, start, goal, foot, cancelled, t0);
         Pathfinder.Grid grid = new Pathfinder.Grid(snap, s);
-        if (s.flightRange <= 0 || run.status() == PathResult.Status.CANCELLED) {
+        if (s.flightRange <= 0 && s.warpRange <= 0 || run.status() == PathResult.Status.CANCELLED) {
             return timed(grid, run);
         }
         return faster(grid, start, goal, run, cancelled, t0);
@@ -238,6 +243,9 @@ final class TravelPlanner {
         PathNode end = run.last();
         double line = Math.sqrt(start.distToCenterSqr(end.x() + 0.5, end.y() + 0.5, end.z() + 0.5));
         double flight = TravelClock.TAKE_OFF + TravelClock.LANDING + Math.max(1, line / (s.flightRange + 0.7)) * s.hopTicks;
+        if (s.warpRange > 0) {
+            flight = Math.min(flight, (TravelClock.WARP_AIM + s.hopTicks + TravelClock.LANDING) * Math.max(1, line / s.warpRange));
+        }
         return ticks - flight > Math.max(MIN_SAVING, MIN_SHARE * ticks);
     }
 
@@ -259,7 +267,7 @@ final class TravelPlanner {
     private static boolean affordable(PathSettings s, List<PathNode> path) {
         int most = mostHops(s);
         for (PathNode n : path) {
-            if (n.move() == PathNode.Move.FLIGHT && n.hops() > most) {
+            if (n.move() == PathNode.Move.FLIGHT && n.hops() > most || n.move() == PathNode.Move.WARP && s.warpMana > s.manaMost) {
                 return false;
             }
         }
@@ -310,6 +318,7 @@ final class TravelPlanner {
         final Guide guide;
         final BooleanSupplier cancelled;
         final double hopCost;
+        final double warpCost;
         final double runFactor;
         /** The least a block of the way can cost, for the estimate of what is left. */
         final double perBlock;
@@ -341,6 +350,8 @@ final class TravelPlanner {
             this.guide = guide;
             this.cancelled = cancelled;
             hopCost = s.blocks(s.hopTicks + HOP_MARGIN + manaPrice);
+            warpCost = s.blocks(TravelClock.WARP_AIM + s.hopTicks + TravelClock.LANDING + HOP_MARGIN + TAKE_OFF_MARGIN
+                    + (s.flightMana <= 0 ? 0 : manaPrice * s.warpMana / s.flightMana));
             runFactor = RUN_FACTOR * s.runAllowance;
             perBlock = Math.min(runFactor, hopCost / (s.flightRange + 0.7));
             // The hops there is mana for cost nothing in time, so a plan as fast as the bound may cost that much more here.
@@ -424,12 +435,21 @@ final class TravelPlanner {
                 edges.clear();
                 grid.neighbours(n.x, n.y, n.z, edges);
                 for (Pathfinder.Edge e : edges) {
-                    double back = n.move == PathNode.Move.FLIGHT ? turnBack(n, e.x() - n.x, e.z() - n.z) : 0;
+                    double back = n.move == PathNode.Move.FLIGHT || n.move == PathNode.Move.WARP ? turnBack(n, e.x() - n.x, e.z() - n.z) : 0;
                     reach(node(e.x(), e.y(), e.z(), false), n, n.g + e.cost() * runFactor + back, e.move(), 0, 0);
                 }
-                if (grid.floor(n.x, n.y, n.z) && !grid.water(n.x, n.y, n.z)
-                        && hasMana(n) && launched.add(BlockPos.asLong(Math.floorDiv(n.x, 3), n.y >> 1, Math.floorDiv(n.z, 3)))) {
-                    hops(n);
+                if (!grid.floor(n.x, n.y, n.z) || grid.water(n.x, n.y, n.z)) {
+                    continue;
+                }
+                boolean fly = s.flightRange > 0 && hasMana(n);
+                boolean warp = s.warpRange > 0 && s.warpMana <= s.manaMost && (waits || n.mana >= s.warpMana);
+                if ((fly || warp) && launched.add(BlockPos.asLong(Math.floorDiv(n.x, 3), n.y >> 1, Math.floorDiv(n.z, 3)))) {
+                    if (fly) {
+                        hops(n);
+                    }
+                    if (warp) {
+                        warps(n);
+                    }
                 }
             }
             if (s.allowPartial && best != first) {
@@ -474,7 +494,8 @@ final class TravelPlanner {
             m.hops = m.air ? from.hops + 1 : 0;
             // What comes back meanwhile; the margins and prices in the costs are no time.
             double ticks = m.air ? s.hopTicks : (g - from.g) / s.runSpeed / (from.air ? 1 : runFactor);
-            m.mana = Math.min(s.manaMost, from.mana + ticks * s.manaPerTick) - (m.air ? s.flightMana : 0);
+            m.mana = Math.min(s.manaMost, from.mana + ticks * s.manaPerTick)
+                    - (m.air ? s.flightMana : move == PathNode.Move.WARP ? s.warpMana : 0);
             open.add(new Open(m, g + m.h * weight, g));
         }
 
@@ -536,9 +557,51 @@ final class TravelPlanner {
             }
         }
 
+        /** Etherwarps from {@code n}: onto what is seen all around, along the line to the goal, and at the goal. */
+        private void warps(Node n) {
+            Vec3 eye = new Vec3(n.x + 0.5, n.y - 1 + BlockClass.top(grid.snap.get(n.x, n.y - 1, n.z)) + WarpEye.height(), n.z + 0.5);
+            LongOpenHashSet tried = new LongOpenHashSet();
+            warp(n, eye, hint.getX(), hint.getY(), hint.getZ(), tried);
+            for (int[] p : proposals) {
+                warp(n, eye, p[0], p[1], p[2], tried);
+            }
+            float ahead = (float) Math.toDegrees(Math.atan2(n.x - hint.getX(), hint.getZ() - n.z));
+            for (int i = 0; i < WARP_YAWS; i++) {
+                for (float pitch : WARP_PITCHES) {
+                    double[] d = Transmission.dir(ahead + i * 360f / WARP_YAWS, pitch);
+                    int[] hit = TeleportPlanner.firstSolid(grid::flags, eye, eye.add(d[0] * s.warpRange, d[1] * s.warpRange, d[2] * s.warpRange));
+                    if (hit != null) {
+                        warp(n, eye, hit[0], hit[1] + 1, hit[2], tried);
+                    }
+                }
+            }
+        }
+
+        private void warp(Node n, Vec3 eye, int x, int y, int z, LongOpenHashSet tried) {
+            long k = BlockPos.asLong(x, y, z);
+            if (!tried.add(k) || s.noWarp.contains(k) || Math.abs(x - n.x) + Math.abs(y - n.y) + Math.abs(z - n.z) < MIN_WARP
+                    || !grid.walkable(x, y, z) || grid.water(x, y, z)) {
+                return;
+            }
+            Node m = node(x, y, z, false);
+            // As on landing from a flight: a narrow spot is a hard one to aim at.
+            double narrow = s.wallPenalty <= 0 ? 0 : s.blocks(5) * grid.closeness(x, y, z) / s.wallPenalty;
+            double cost = n.g + warpCost + narrow + grid.penalty(x, y, z) + turnBack(n, x - n.x, z - n.z);
+            if (m.closed || cost >= m.g || cost + m.h * 0.8 > bound) {
+                return;
+            }
+            Vec3 aim = TeleportPlanner.etherAim(grid::flags, eye, x, y, z, s.warpRange);
+            if (aim == null) {
+                return;
+            }
+            Vec3 d = aim.subtract(eye);
+            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            reach(m, n, cost, PathNode.Move.WARP, yaw, (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))));
+        }
+
         /** What going on along (dx, dz) from {@code n} costs for turning back, in blocks. */
         private double turnBack(Node n, double dx, double dz) {
-            if (n.air || n.move == PathNode.Move.FLIGHT) {
+            if (n.air || n.move == PathNode.Move.FLIGHT || n.move == PathNode.Move.WARP) {
                 double[] came = Transmission.dir(n.yaw, 0);
                 return s.blocks(TravelClock.turnBack(came[0], came[2], dx, dz));
             }
@@ -576,6 +639,11 @@ final class TravelPlanner {
         private List<PathNode> build(Node end) {
             List<PathNode> out = new ArrayList<>();
             for (Node n = end; n != null; n = n.parent) {
+                if (n.move == PathNode.Move.WARP) {
+                    out.add(new PathNode(n.x, n.y, n.z, n.move, n.yaw, n.pitch, 1,
+                            List.of(new PathNode.Hop(n.x, n.y, n.z, n.yaw, n.pitch))));
+                    continue;
+                }
                 if (n.move != PathNode.Move.FLIGHT) {
                     out.add(new PathNode(n.x, n.y, n.z, n.move));
                     continue;

@@ -118,27 +118,50 @@ public final class TeleportPlanner {
     private static final double[][] FACE_POINTS = {{0.5, 0.5}, {0.25, 0.25}, {0.75, 0.25}, {0.25, 0.75}, {0.75, 0.75}};
 
     /**
-     * A point on the top face of the floor under feet node (x, y, z) that the eye sees first along its line, or
-     * null. The node must have a solid floor and two passable blocks above it.
+     * Where to look to Etherwarp onto the floor under feet node (x, y, z): a point on its top, or on a side that faces the
+     * eye, that is the first thing on the eye's line; null when there is none. Any face does: the player is put on
+     * top of the block looked at. The node must have a solid floor and two passable blocks above it.
      */
     public static Vec3 etherAim(Blocks w, Vec3 eye, int x, int y, int z, int range) {
         if ((w.flags(x, y - 1, z) & BlockClass.STANDABLE) == 0 || !open(w, x, y, z) || !open(w, x, y + 1, z)) {
             return null;
         }
-        if (eye.y <= y + 0.05) {
-            return null; // the top face is not visible from below or level
+        if (eye.distanceToSqr(x + 0.5, y - 0.5, z + 0.5) > (range + 1.0) * (range + 1.0)) {
+            return null;
         }
-        for (double[] f : FACE_POINTS) {
-            Vec3 p = new Vec3(x + f[0], y, z + f[1]);
-            if (eye.distanceTo(p) > range - 0.5) {
-                continue;
+        if (eye.y > y + 0.05) { // else the top is not in view
+            for (double[] f : FACE_POINTS) {
+                Vec3 p = new Vec3(x + f[0], y, z + f[1]);
+                if (sees(w, eye, p, x, y - 1, z, range)) {
+                    return p;
+                }
             }
-            int[] hit = firstSolid(w, eye, p.add(p.subtract(eye).normalize().scale(0.05)));
-            if (hit != null && hit[0] == x && hit[1] == y - 1 && hit[2] == z) {
-                return p;
+        }
+        double fx = eye.x < x ? x : eye.x > x + 1 ? x + 1 : Double.NaN;
+        double fz = eye.z < z ? z : eye.z > z + 1 ? z + 1 : Double.NaN;
+        for (double up : SIDE_HEIGHTS) {
+            Vec3 a = Double.isNaN(fx) ? null : new Vec3(fx, y - up, z + 0.5);
+            if (a != null && sees(w, eye, a, x, y - 1, z, range)) {
+                return a;
+            }
+            Vec3 b = Double.isNaN(fz) ? null : new Vec3(x + 0.5, y - up, fz);
+            if (b != null && sees(w, eye, b, x, y - 1, z, range)) {
+                return b;
             }
         }
         return null;
+    }
+
+    /** Heights below its top at which a block's sides are aimed at. */
+    private static final double[] SIDE_HEIGHTS = {0.4, 0.7};
+
+    /** Whether block (x, y, z) is the first solid thing on the line from {@code eye} to {@code p} on its surface. */
+    private static boolean sees(Blocks w, Vec3 eye, Vec3 p, int x, int y, int z, int range) {
+        if (eye.distanceTo(p) > range - 0.5) {
+            return false;
+        }
+        int[] hit = firstSolid(w, eye, p.add(p.subtract(eye).normalize().scale(0.05)));
+        return hit != null && hit[0] == x && hit[1] == y && hit[2] == z;
     }
 
     // --- instant transmission ----------------------------------------------------------------------

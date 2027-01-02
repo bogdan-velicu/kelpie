@@ -129,13 +129,14 @@ public record ReportReplay(String name, Vec3 player, float yaw, MoveSim.Stats st
             }
         }
         List<PathNode> out = new ArrayList<>();
-        out.add(new PathNode((int) Math.floor(player.x), (int) Math.floor(player.y + 1e-6), (int) Math.floor(player.z),
-                PathNode.Move.WALK));
         // The nearest node is where the player is headed unless they already stand in it (stuck short of a climb,
         // the player is beside the node they were trying to reach, and skipping it would skip the bug).
         PathNode near = path.get(best);
         boolean in = near.x() == (int) Math.floor(player.x) && near.z() == (int) Math.floor(player.z)
                 && Math.abs(player.y - near.y()) < 1.0;
+        // On a slab the walker's own node is the block above the feet, not the slab's.
+        int y = in ? near.y() : (int) Math.floor(player.y + 0.5);
+        out.add(new PathNode((int) Math.floor(player.x), y, (int) Math.floor(player.z), PathNode.Move.WALK));
         int from = in ? best + 1 : best;
         out.addAll(path.subList(Math.min(from, path.size() - 1), path.size()));
         return out;

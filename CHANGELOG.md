@@ -5,6 +5,41 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+### Added
+
+- Walking keeps out of portals.
+- Walks use Etherwarp where it is faster, from the item's own tooltip: how far it reaches, and its mana. One click crosses a hall or
+  gets up a cliff; one that fails is not tried again on that walk.
+- With Jump Boost, walks jump up onto floors that hang in the air, such as decks and galleries. Mob Farm goes for the mobs there.
+
+### Changed
+
+- Walking is less fussy everywhere: a walk ends where it is close enough instead of stopping to look for a path to the exact block, runs through bends on open
+  ground without braking, and comes down beside its path where the way goes on from there. Fishing, chests, brewing and spots picked for reach still end exactly.
+- NPC Finder and other long walks go by the ways people take on 17 islands, from SkyHanni's island maps, around what can't be
+  walked. NPC Finder teleports where that saves time, unless Allow Teleporting is off.
+- The path is drawn as a smooth line instead of from block to block.
+
+### Fixed
+
+- Travel: takes an Etherwarp onto a floor with a carpet on it.
+- Travel: finds the Etherwarp of an Aspect of the Void whose tooltip breaks the line inside its range; before, it was taken for one without Etherwarp.
+- Walks no longer swing round to the side after a corner taken at full speed.
+- Walking no longer gets held up by the corner beside a step that a high climb follows.
+- Walks no longer give up on the rim of a block right above their goal; that stopped macros with "the same thing went wrong".
+- A teleport that ends a few blocks from its planned spot is walked on from. With a longer range the player turned round and
+  teleported back and forth over the spot.
+- Climbs are no longer planned into rock above the ground the pathfinder looked at, where the player jumped against the ceiling.
+- Steps and slabs are climbed in one straight run: a fast player braked, stepped back and zigzagged all the way up.
+- A high Jump Boost climb from a slab, a stair or snow is made: the player lined it up forever and never jumped. Ledges too
+  high to reach from there are no longer planned.
+- Long walks no longer stop in mid-air: a stretch that begins during a flight is planned from where the flight lands.
+- The camera no longer spins round while the player drops off a ledge.
+- Bumping into a slab or another low step no longer makes the player jump.
+- A walk that ran past a one-block step beside its middle no longer turns back to it and away again on the spot.
+- Going down ground that falls every few steps, the camera comes round to the way ahead instead of resting while the player
+  runs the slope backwards, and no longer catches up with a jerk in mid-air.
+
 ## [0.2.1] - 2027-01-02
 
 One fix, for Minecraft 26.4. Nothing changes on 26.2.

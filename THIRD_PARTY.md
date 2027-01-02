@@ -30,6 +30,16 @@ Kelpie is licensed under the GPL-3.0. Parts of it build on the work of others.
 | `src/main/resources/assets/kelpie/npcs.txt` | the names, islands and positions of NPCs, taken over by [`scripts/npcs.py`](scripts/npcs.py); the file names the commit |
 | `src/main/java/io/github/bogdanvelicu/kelpie/util/hypixel/SkyblockIsland.java` | the ids and names of the islands and the names of their warps |
 
+## SkyHanni repository of constants
+
+- Project: <https://github.com/SkyHanniStudios/SkyHanni-REPO>
+- Licence: MIT, Copyright (c) 2022 hannibal2, copied unchanged to
+  [`licenses/SkyHanni-REPO-MIT.txt`](licenses/SkyHanni-REPO-MIT.txt)
+
+| File | What comes from it |
+|---|---|
+| `src/main/resources/assets/kelpie/maps/*.map` | the ways people walk on each island (points and links), taken over by [`scripts/maps.py`](scripts/maps.py); the files name the commit |
+
 ## Hypixel SkyBlock Wiki
 
 - Project: <https://hypixelskyblock.minecraft.wiki>

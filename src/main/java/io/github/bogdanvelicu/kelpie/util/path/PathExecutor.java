@@ -93,7 +93,7 @@ public final class PathExecutor {
     private final io.github.bogdanvelicu.kelpie.util.feedback.WalkChecks checks = new io.github.bogdanvelicu.kelpie.util.feedback.WalkChecks();
     /** A search for a new goal while the current path is still walked ({@link #retarget}). */
     private CompletableFuture<PathResult> retargetSearch;
-    private final PathSettings settings;
+    private PathSettings settings;
     private State state = State.SEARCHING;
     private String failure = "";
     private CompletableFuture<PathResult> search;
@@ -111,7 +111,8 @@ public final class PathExecutor {
     private boolean sprint = true;
     private boolean faceMovement = true;
     private float rotationSpeed = 14f;
-    private double arriveTolerance = 0.5;
+    private static final double DEFAULT_TOLERANCE = 0.5;
+    private double arriveTolerance = DEFAULT_TOLERANCE;
     private int stuckTicks = 40;
     /** Squared distance from the last progress point that counts as progress (0.6 blocks). */
     static final double PROGRESS_SQ = 0.36;
@@ -314,6 +315,25 @@ public final class PathExecutor {
         retargetSearch = Pathfinder.findAsync(start, newGoal, settings);
     }
 
+    /**
+     * Walks to {@code newGoal} without stopping, for something else than so far: how near to get, what to look at and the
+     * count of re-paths begin anew.
+     */
+    public PathExecutor onTo(Goal newGoal) {
+        repaths = 0;
+        replans = 0;
+        arriveTolerance = DEFAULT_TOLERANCE;
+        watch = null;
+        retarget(newGoal);
+        return this;
+    }
+
+    /** Whether it is walking and no teleport is left on the way, so that the camera is free for something else. */
+    public boolean onFootOnly() {
+        return state == State.WALKING && retargetSearch == null
+                && path.subList(Math.min(index, path.size()), path.size()).stream().noneMatch(PathNode::teleport);
+    }
+
     /** Whether the way to the last {@link #retarget} is still being searched; another one would throw that search away. */
     public boolean isRetargeting() {
         return retargetSearch != null;
@@ -334,6 +354,11 @@ public final class PathExecutor {
     /** Stop walking and release everything. */
     public void cancel() {
         finish(State.CANCELLED, "cancelled");
+    }
+
+    /** Ends the walk as one that got there: it is close to its end, and its owner goes on to the next place from here. */
+    public void closeEnough() {
+        finish(State.ARRIVED, null);
     }
 
     /** Stop every walk owned by {@code owner}. */
@@ -400,6 +425,10 @@ public final class PathExecutor {
     private static final int MAX_LANDING_LOOKS = 50;
     /** Ticks a search waits for the player to come down at most (a fall of 60 blocks takes 40). */
     private static final int MAX_LANDING_TICKS = 80;
+    /** A search that ends after so few places found the player closed in, not the goal out of reach. */
+    private static final int ENCLOSED = 400;
+    /** How deep a drop is taken to get out of there. */
+    private static final int ESCAPE_FALL = 40;
     /** The last teleport click of any walk: a new walk waits for what the one before it clicked. */
     private static final TeleportAnswer ANSWER = new TeleportAnswer();
     /** Whether the next search waits for the end of a fall or a teleport, and for how long searches have waited. */
@@ -409,7 +438,7 @@ public final class PathExecutor {
     private PathNode flightOn;
     private int landingLooks;
 
-    private static int jumpBoost() {
+    static int jumpBoost() {
         LocalPlayer self = Minecraft.getInstance().player;
         var boost = self == null ? null : self.getEffect(net.minecraft.world.effect.MobEffects.JUMP_BOOST);
         return boost == null || !AreaRules.jumpBoostWorks() ? -1 : boost.getAmplifier();
@@ -427,9 +456,8 @@ public final class PathExecutor {
             settings.runSpeed(runSpeed(self));
         }
         settings.runAllowance = TravelPace.runAllowance();
-        if (settings.useJumpBoost) {
-            settings.applyJumpBoost(jumpBoost());
-        }
+        // Without it too: the longer drop out of a place nothing leads out of is set here.
+        settings.applyJumpBoost(settings.useJumpBoost ? jumpBoost() : -1);
     }
 
     /** Blocks a tick the player makes on open ground now. */
@@ -444,31 +472,44 @@ public final class PathExecutor {
 
     /** What the plan may use of the teleport item: its range, what a hop costs, and the mana there is and that comes back. */
     private void applyTeleports() {
-        settings.flight(0, 0);
+        settings.flight(0, 0).warp(0, 0);
         lowMana = false;
-        if (!teleports() || flightFailures >= MAX_FLIGHT_FAILURES) {
+        if (!teleports()) {
             return;
         }
+        // Read again for every plan: the range changes with what is built into the item.
         item = TeleportItem.find();
         itemCheckedAt = ticks;
-        if (item == null || !item.hasInstant()) {
+        boolean flies = item != null && item.hasInstant() && flightFailures < MAX_FLIGHT_FAILURES;
+        boolean warps = item != null && item.hasEtherwarp() && hopFailures < MAX_WARP_FAILURES;
+        if (!flies && !warps) {
             return;
         }
         settings.hopTicks = TravelPace.hopTicks();
-        settings.flight(item.instantRange(), hopMana());
+        if (flies) {
+            settings.flight(item.instantRange(), hopMana());
+        }
+        if (warps) {
+            settings.warp(item.etherRange(), warpMana());
+        }
         int spendable = ManaTracker.spendable();
         if (spendable < 0) {
             settings.mana(Double.MAX_VALUE, 0, Double.MAX_VALUE); // unknown: every hop is checked anyway
         } else {
             double spare = ManaTracker.recentlyEmpty(2_000) ? 0 : spendable - settings.manaReserve;
             settings.mana(spare, ManaModel.regen() / 20, ManaTracker.max() + ManaTracker.overflow() - settings.manaReserve);
-            lowMana = spare < MANA_BACK_HOPS * hopMana();
+            lowMana = flies && spare < MANA_BACK_HOPS * hopMana();
         }
     }
 
     /** Mana one hop takes: measured from this player's clicks once there were some, else what the item says. */
     private double hopMana() {
         return ManaModel.observed(ManaModel.INSTANT) > 0 ? ManaModel.cost(ManaModel.INSTANT) : item.instantMana();
+    }
+
+    /** Mana one Etherwarp takes, the same way. */
+    private double warpMana() {
+        return ManaModel.observed(ManaModel.ETHER) > 0 ? ManaModel.cost(ManaModel.ETHER) : item.etherMana();
     }
 
     /** Whether the rest of the path climbs higher than the player can jump since their Jump Boost got weaker. */
@@ -553,7 +594,7 @@ public final class PathExecutor {
         s.verticalMargin = 8;
         s.heuristicWeight = 1;
         s.memory = null; // it is a moment old and may still have the floor
-        s.flight(0, 0);
+        s.flight(0, 0).warp(0, 0);
         mend = Pathfinder.findAsync(Pathfinder.playerStart(), Goal.oneOf(on), s);
     }
 
@@ -691,6 +732,15 @@ public final class PathExecutor {
                     return;
                 }
                 String why = r == null ? "no result" : r.reason();
+                if (r != null && settings.escapeFall == 0 && r.explored() <= ENCLOSED && p.getHealth() > p.getMaxHealth() / 2) {
+                    settings = settings.copy();
+                    settings.escapeFall = ESCAPE_FALL;
+                    settings.useJumpBoost = true; // a leap is better than staying here
+                    io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", "nothing leads out of here (" + r.explored()
+                            + " places): looks for a longer drop or a leap");
+                    startSearch();
+                    return;
+                }
                 repaths++;
                 if (repaths > maxRepaths) {
                     finish(State.FAILED, "no path: " + why);
@@ -794,11 +844,23 @@ public final class PathExecutor {
         if (index >= path.size()) {
             if (result != null && result.status() == PathResult.Status.PARTIAL) {
                 repath("end of partial path");
-            } else if (arrived(p, 1.0)) {
-                finish(State.ARRIVED, "");
-            } else {
-                repath("path ended short of the goal");
+                return;
             }
+            if (arrived(p, 1.0)) {
+                finish(State.ARRIVED, "");
+                return;
+            }
+            // Coming down on the last node, or on the rim beside it: there in a moment. Looking for a new path to it from
+            // half a block away had the player stop, and stop again, right at the end.
+            if (path.getLast().teleport() || endTicks > 2 * END_PATIENCE) {
+                repath("path ended short of the goal");
+                return;
+            }
+            index = path.size() - 1;
+        }
+        endTicks = index == path.size() - 1 && nearEnd(p) ? endTicks + 1 : 0;
+        if (endTicks > END_PATIENCE && closeEnough(p) && result != null && result.status() == PathResult.Status.FOUND) {
+            finish(State.ARRIVED, "");
             return;
         }
 
@@ -841,7 +903,7 @@ public final class PathExecutor {
             }
             return;
         }
-        if (hop != null || startHop(mc, p)) {
+        if (path.get(index).move() == PathNode.Move.WARP ? hop != null || startWarp(mc, p) : hop != null || startHop(mc, p)) {
             tickHop(p);
             publish();
             if (renderPath) {
@@ -851,6 +913,10 @@ public final class PathExecutor {
         }
 
         PathNode target = path.get(index);
+        if (state != State.WALKING || target.move() == PathNode.Move.WARP) {
+            publish(); // getting ready for an Etherwarp, or looking for another way
+            return;
+        }
         PathNode prev = path.get(index - 1);
         Vec3 pos = p.position();
 
@@ -1006,11 +1072,71 @@ public final class PathExecutor {
     private Vec3 hopFrom;
     private int hopCooldown;
     private int hopFailures;
+    /** Etherwarps and single teleports that went wrong in a row; at this many, the rest of the walk does without. */
+    private static final int MAX_WARP_FAILURES = 3;
+    /** Ticks an Etherwarp waits for its mana before another way is looked for. */
+    private static final int WARP_PATIENCE = 40;
+    private int warpWaited;
     private int restoreSlot = -1;
+
+    /**
+     * At the launch spot of an Etherwarp: true once it can be aimed from here. Until then the player steps onto the middle of
+     * the spot or waits a moment for mana; when neither helps, another way is looked for.
+     */
+    private boolean startWarp(Minecraft mc, LocalPlayer p) {
+        if (io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused()) {
+            return false;
+        }
+        lastProgressPos = p.position();
+        stuck = 0;
+        if (item == null || !item.hasEtherwarp() || !teleports()) {
+            replan("no Etherwarp");
+            return false;
+        }
+        if (!p.onGround()) {
+            releaseMovement();
+            if (++warpWaited > WARP_PATIENCE) {
+                replan("not on the ground for the Etherwarp");
+            }
+            return false;
+        }
+        if (!ManaTracker.canAfford((int) Math.ceil(warpMana()), settings.manaReserve)) {
+            releaseMovement();
+            if (++warpWaited > WARP_PATIENCE) {
+                replan("low on mana");
+            }
+            return false;
+        }
+        PathNode n = path.get(index);
+        Vec3 eye = p.position().add(0, WarpEye.height(), 0);
+        Vec3 aim = TeleportPlanner.etherAim(TeleportPlanner.Blocks.of(mc.level), eye, n.x(), n.y(), n.z(), item.etherRange());
+        if (aim == null) {
+            if (!lineUp(p)) {
+                warpFailed("landing not in sight");
+            }
+            return false;
+        }
+        hop = new TeleportPlanner.Hop(TeleportPlanner.Kind.ETHERWARP, index, aim, n.pos(), 0);
+        hopTicks = 0;
+        clickedAt = -1;
+        hopFrom = p.position();
+        releaseMovement();
+        io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT, "etherwarp to %d,%d,%d, %.0f blocks",
+                n.x(), n.y(), n.z(), eye.distanceTo(aim)));
+        return true;
+    }
+
+    /** Another way, without this Etherwarp. */
+    private void warpFailed(String why) {
+        settings.noWarp.add(path.get(index).pos().asLong());
+        hopFailures++;
+        resetFlight();
+        replan("Etherwarp: " + why);
+    }
 
     /** Looks for a teleport shortcut (every 4 ticks, on the ground, when mana allows); true when one starts. */
     private boolean startHop(Minecraft mc, LocalPlayer p) {
-        if (!teleports() || hopCooldown > 0 || hopFailures >= 3 || io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() || !p.onGround()
+        if (!teleports() || hopCooldown > 0 || hopFailures >= MAX_WARP_FAILURES || io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy.paused() || !p.onGround()
                 || flightIndex >= 0
                 || (ticks & 3) != 0) {
             return false;
@@ -1022,18 +1148,12 @@ public final class PathExecutor {
         if (item == null) {
             return false;
         }
-        // Instant Transmission is in the plan where it is faster; here it is clicked only for the speed it gives.
-        boolean ether = item.hasEtherwarp() && ManaTracker.canAfford(item.etherMana(), settings.manaReserve);
-        boolean instant = item.hasInstant() && bonusClick() && ManaTracker.canAfford(item.instantMana(), settings.manaReserve);
-        if (!ether && !instant) {
+        // Teleports are in the plan where they are faster; here one is clicked only for the speed it gives.
+        if (!item.hasInstant() || !bonusClick() || !ManaTracker.canAfford(item.instantMana(), settings.manaReserve)) {
             return false;
         }
-        List<PathNode> onFoot = path.subList(0, nextFlight());
-        TeleportPlanner.Hop h = ether ? TeleportPlanner.pick(TeleportPlanner.Blocks.of(mc.level), p.position(), true, onFoot,
-                index, item, etherSaving(settings), true, false) : null;
-        if (h == null && instant) {
-            h = TeleportPlanner.pick(TeleportPlanner.Blocks.of(mc.level), p.position(), true, onFoot, index, item, 0, false, true);
-        }
+        TeleportPlanner.Hop h = TeleportPlanner.pick(TeleportPlanner.Blocks.of(mc.level), p.position(), true,
+                path.subList(0, nextFlight()), index, item, 0, false, true);
         if (h == null) {
             return false;
         }
@@ -1045,11 +1165,6 @@ public final class PathExecutor {
         io.github.bogdanvelicu.kelpie.util.client.DebugLog.log("path", String.format(Locale.ROOT, "%s to node %d (%d,%d,%d), saves %.0f",
                 h.kind(), h.index(), h.land().getX(), h.land().getY(), h.land().getZ(), h.saving()));
         return true;
-    }
-
-    /** Blocks an Etherwarp must save beyond {@link TeleportPlanner#ETHER_COST}: both are times, more blocks for a fast runner. */
-    static double etherSaving(PathSettings s) {
-        return (s.teleportMinSaving + TeleportPlanner.ETHER_COST) * Math.max(1, s.scale()) - TeleportPlanner.ETHER_COST;
     }
 
     /** What clicks were seen to do to the player's speed, over all walks. */
@@ -1066,10 +1181,10 @@ public final class PathExecutor {
         return BONUS.saves(run / settings.runSpeed) > BONUS_SAVING + TravelClock.TAKE_OFF + TravelClock.LANDING;
     }
 
-    /** The index of the next flight of the path, or its end. */
+    /** The index of the next flight or Etherwarp of the path, or its end. */
     private int nextFlight() {
         int j = index;
-        while (j < path.size() && path.get(j).move() != PathNode.Move.FLIGHT) {
+        while (j < path.size() && !path.get(j).teleport()) {
             j++;
         }
         return j;
@@ -1190,8 +1305,7 @@ public final class PathExecutor {
             }
             return;
         }
-        if (flightClicks > 0 && !airborne && besideLanding(p, n)) {
-            landed();
+        if (flightClicks > 0 && besideLanding(p, n, free, airborne)) {
             return;
         }
         if (waitingForMana(p, n)) {
@@ -1349,18 +1463,43 @@ public final class PathExecutor {
     }
 
     /**
-     * On the flight's floor a few blocks from the planned spot, with a straight walk to where the path goes on: as good as
-     * landed. Clicking on for the exact spot meant turning round and teleporting back up over it.
+     * On the flight's floor a few blocks from the planned spot, or about to fall onto it, with a straight walk to that spot
+     * or to where the path goes on: as good as landed, true. A teleport goes its full range where nothing stops it, and the
+     * longer that is the further from the spot it may end; clicking on for the exact spot then meant turning round
+     * and teleporting back and forth over it.
      */
-    private boolean besideLanding(LocalPlayer p, PathNode n) {
-        if (index + 1 >= path.size() || path.get(index + 1).move() != PathNode.Move.WALK) {
+    private boolean besideLanding(LocalPlayer p, PathNode n, Transmission.Free free, boolean airborne) {
+        int feet = FlightPilot.groundBelow(free, p.getBlockX(), (int) Math.floor(p.getY() + 0.01), p.getBlockZ());
+        if (feet == Integer.MIN_VALUE) {
             return false;
         }
-        PathNode next = path.get(index + 1);
-        int feet = (int) Math.floor(p.getY() + 0.01);
-        Vec3 to = new Vec3(next.x() + 0.5, next.y(), next.z() + 0.5);
-        return Math.abs(feet - n.y()) <= 1 && Math.hypot(p.getX() - n.x() - 0.5, p.getZ() - n.z() - 0.5) <= BESIDE_LANDING
-                && WalkSteer.clearSlope(p.level(), p.position(), feet, to, next.y(), stats(p).stepHeight());
+        Vec3 pos = new Vec3(p.getX(), airborne ? feet : p.getY(), p.getZ());
+        PathNode next = index + 1 < path.size() && path.get(index + 1).move() == PathNode.Move.WALK ? path.get(index + 1) : null;
+        boolean on = next != null && walkOver(p.level(), pos, feet, n, next, stats(p).stepHeight());
+        if (!on && !walkOver(p.level(), pos, feet, n, n, stats(p).stepHeight())) {
+            return false;
+        }
+        if (airborne) {
+            return true; // falling onto it
+        }
+        if (!on) {
+            List<PathNode> rest = new java.util.ArrayList<>();
+            rest.add(new PathNode(p.getBlockX(), feet, p.getBlockZ(), PathNode.Move.START));
+            rest.add(new PathNode(n.x(), n.y(), n.z(), PathNode.Move.WALK));
+            rest.addAll(path.subList(index + 1, path.size()));
+            path = rest;
+            checks.newPath();
+            ReportSnapshot.recordPath(path, goal);
+            index = 0;
+        }
+        landed();
+        return true;
+    }
+
+    /** Whether the player, on floor {@code feet} near the landing {@code n} of a flight, can walk straight on to {@code to}. */
+    static boolean walkOver(net.minecraft.world.level.BlockGetter level, Vec3 pos, int feet, PathNode n, PathNode to, float stepHeight) {
+        return Math.abs(feet - n.y()) <= 1 && Math.hypot(pos.x - n.x() - 0.5, pos.z - n.z() - 0.5) <= BESIDE_LANDING
+                && WalkSteer.clearSlope(level, pos, feet, to.center(), to.y(), stepHeight);
     }
 
     /** On the planned floor: the walk goes on from there. */
@@ -1430,7 +1569,16 @@ public final class PathExecutor {
                 index = Math.min(hop.index() + 1, path.size());
                 lastProgressPos = p.position();
                 stuck = 0;
+                boolean warped = hop.kind() == TeleportPlanner.Kind.ETHERWARP;
+                BlockPos land = hop.land();
+                if (warped) {
+                    WarpEye.ended(Transmission.Free.of(p.level()), hopClickFrom, hopClickYaw, hopClickPitch, item.etherRange(),
+                            p.getBlockX(), (int) Math.floor(p.getY() + 0.01), p.getBlockZ());
+                }
                 endHop(true, "");
+                if (warped && p.position().distanceTo(Vec3.atBottomCenterOf(land)) > WARP_OFF) {
+                    replan("the Etherwarp ended somewhere else");
+                }
             } else if (hopTicks - clickedAt > 12) {
                 endHop(false, "no teleport after the click");
             }
@@ -1443,18 +1591,24 @@ public final class PathExecutor {
             InputManager.selectHotbar(item.slot());
         }
         boolean ether = hop.kind() == TeleportPlanner.Kind.ETHERWARP;
+        float speed = human == null ? 16f : human.aimSpeed() + 4f;
+        RotationRequest aim;
         if (ether) {
             InputManager.hold(this, InputKey.SNEAK);
+            Rotation to = Rotation.between(p.position().add(0, WarpEye.height(), 0), hop.aim());
+            aim = RotationManager.request(this, RotationTarget.angles(to.yaw(), to.pitch()), RotationManager.PRIORITY_NORMAL, speed);
+        } else {
+            aim = RotationManager.lookAt(this, hop.aim(), RotationManager.PRIORITY_NORMAL, speed);
         }
-        RotationRequest aim = RotationManager.lookAt(this, hop.aim(), RotationManager.PRIORITY_NORMAL,
-                human == null ? 16f : human.aimSpeed() + 4f).easing(RotationRequest.Easing.SMOOTH);
+        aim.easing(RotationRequest.Easing.SMOOTH);
         if (hopTicks < 4 || !aim.isOnTarget(ether ? 1.5f : 1.0f) || !serverHasRotation()) {
             return;
         }
         if (ether) {
-            // The real (outline-shape) ray must land on the floor block's top, as the server's will.
-            BlockHitResult hit = Raycast.block(Rotation.player(), item.etherRange());
-            if (hit == null || !hit.getBlockPos().equals(hop.land().below()) || hit.getDirection() != Direction.UP) {
+            // The real (outline-shape) ray must end on the floor block, as the server's will.
+            BlockHitResult hit = Raycast.block(p.position().add(0, WarpEye.height(), 0), Rotation.player(), item.etherRange());
+            // What lies on that floor, a carpet, is as good: the player ends up on it.
+            if (hit == null || !hit.getBlockPos().equals(hop.land().below()) && !hit.getBlockPos().equals(hop.land())) {
                 if (hopTicks > 20) {
                     endHop(false, "landing not in sight");
                 }
@@ -1464,7 +1618,13 @@ public final class PathExecutor {
         InputManager.useItemInAir(this); // not rightClick: an NPC in the way would take it
         ANSWER.clicked(p.position(), 0, Clock.now());
         clickedAt = hopTicks;
+        hopClickFrom = p.position();
+        hopClickYaw = p.getYRot();
+        hopClickPitch = p.getXRot();
         teleportClicks++;
+        if (ether && attempt != null) {
+            attempt.count("etherwarp");
+        }
         if (!ether) {
             BONUS.click(ticks, stats(p).speed());
         }
@@ -1485,13 +1645,25 @@ public final class PathExecutor {
                 && Math.abs(p.getXRot() - sent.kelpie$xRotLast()) < 0.5f;
     }
 
+    /** An Etherwarp that ends further than this (blocks) from its landing went somewhere else. */
+    private static final double WARP_OFF = 2.5;
+    private Vec3 hopClickFrom;
+    private float hopClickYaw;
+    private float hopClickPitch;
+
     private void endHop(boolean ok, String why) {
+        boolean planned = hop != null && hop.kind() == TeleportPlanner.Kind.ETHERWARP;
+        warpWaited = 0;
         InputManager.release(this, InputKey.SNEAK);
         RotationManager.cancelAll(this);
         walk.reset();
         if (ok) {
             hopCooldown = 2;
             hopFailures = 0;
+        } else if (planned) {
+            hop = null;
+            warpFailed(why);
+            return;
         } else {
             hopCooldown = 60;
             hopFailures++;
@@ -1581,7 +1753,7 @@ public final class PathExecutor {
         double along = Math.hypot(path.get(from).center().x - pos.x, path.get(from).center().z - pos.z);
         for (int j = from + 1; j < path.size() && along <= FLIGHT_TURN_AHEAD; j++) {
             PathNode n = path.get(j);
-            if (n.move() == PathNode.Move.FLIGHT) {
+            if (n.teleport()) {
                 flightAlong = along;
                 return n;
             }
@@ -1624,7 +1796,7 @@ public final class PathExecutor {
         }
         InputManager.set(this, InputKey.FORWARD, step.forward());
         InputManager.set(this, InputKey.BACK, step.back());
-        trouble(checks.tick(step.back() && p.onGround(), path.get(index).pos().asLong()),
+        trouble(checks.tick(faceMovement && step.back() && p.onGround(), path.get(index).pos().asLong()),
                 "at node " + index + " of " + path.size());
         InputManager.set(this, InputKey.LEFT, step.left());
         InputManager.set(this, InputKey.RIGHT, step.right());
@@ -1641,6 +1813,22 @@ public final class PathExecutor {
             case KEEP -> {
             }
         }
+    }
+
+    /** Ticks about the last node after which standing right beside it will do. */
+    private static final int END_PATIENCE = 8;
+    /** A walk that may end this far from the middle of its last node is not about that very block. */
+    private static final double ROUGHLY = 0.5;
+    private int endTicks;
+
+    private boolean nearEnd(LocalPlayer p) {
+        Vec3 end = path.getLast().center();
+        return Math.hypot(end.x - p.getX(), end.z - p.getZ()) < 1 && Math.abs(p.getY() - path.getLast().y()) <= 1.25;
+    }
+
+    /** Standing next to the last node or on its rim, for a walk that does not need the exact spot. */
+    private boolean closeEnough(LocalPlayer p) {
+        return arriveTolerance >= ROUGHLY && p.onGround() && nearEnd(p);
     }
 
     private boolean arrived(LocalPlayer p) {

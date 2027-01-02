@@ -1,0 +1,247 @@
+replay cut from a bug report
+expect: arrives
+player: 635.72 110.50 657.45 yaw -1080.3 pitch -5.8
+== replay: stats ==
+stats: movement speed 0.39676, jump boost 6, step height 1.20
+
+== replay: path ==
+goal near(638,114,668 r3), planned 2 s before the report
+635 111 657 START
+635 115 658 ASCEND
+635 115 659 WALK
+635 114 660 DESCEND
+636 114 661 WALK
+636 113 662 DESCEND
+636 113 662 WALK
+636 114 663 STEP
+637 114 665 WALK
+
+== replay: blocks ==
+box 631 106 653 641 120 669
+p 0 minecraft:air
+p 1 minecraft:stone_bricks
+p 2 minecraft:cobblestone
+p 3 minecraft:andesite
+p 4 minecraft:cobblestone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+p 5 minecraft:gravel
+p 6 minecraft:light_blue_stained_glass
+p 7 minecraft:birch_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+p 8 minecraft:oak_log[axis=y]
+p 9 minecraft:stone
+p 10 minecraft:smooth_stone_slab[type=top,waterlogged=false]
+p 11 minecraft:stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+p 12 minecraft:oak_leaves[distance=7,persistent=false,waterlogged=false]
+p 13 minecraft:oak_log[axis=x]
+p 14 minecraft:spruce_stairs[facing=north,half=top,shape=inner_left,waterlogged=false]
+p 15 minecraft:spruce_stairs[facing=west,half=top,shape=straight,waterlogged=false]
+p 16 minecraft:spruce_stairs[facing=south,half=top,shape=inner_right,waterlogged=false]
+p 17 minecraft:stone_brick_slab[type=top,waterlogged=false]
+p 18 minecraft:cobblestone_stairs[facing=north,half=top,shape=straight,waterlogged=false]
+p 19 minecraft:oak_log[axis=z]
+p 20 minecraft:oak_slab[type=top,waterlogged=false]
+p 21 minecraft:oak_planks
+p 22 minecraft:oak_slab[type=bottom,waterlogged=false]
+p 23 minecraft:oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]
+p 24 minecraft:oak_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]
+p 25 minecraft:smooth_stone_slab[type=double,waterlogged=false]
+p 26 minecraft:diorite
+p 27 minecraft:smooth_stone
+p 28 minecraft:light_blue_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]
+p 29 minecraft:dirt
+p 30 minecraft:light_blue_stained_glass_pane[east=false,north=true,south=true,waterlogged=false,west=true]
+p 31 minecraft:stone_brick_stairs[facing=south,half=top,shape=straight,waterlogged=false]
+p 32 minecraft:coarse_dirt
+p 33 minecraft:stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]
+p 34 minecraft:stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+p 35 minecraft:polished_andesite
+p 36 minecraft:red_stained_glass
+p 37 minecraft:stone_brick_stairs[facing=north,half=top,shape=straight,waterlogged=false]
+p 38 minecraft:short_grass
+p 39 minecraft:cobblestone_slab[type=double,waterlogged=false]
+p 40 minecraft:cobblestone_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+p 41 minecraft:cobblestone_slab[type=bottom,waterlogged=false]
+p 42 minecraft:cobblestone_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+p 43 minecraft:stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]
+p 44 minecraft:cobblestone_wall[east=low,north=none,south=none,up=true,waterlogged=false,west=none]
+p 45 minecraft:red_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]
+p 46 minecraft:cobblestone_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]
+p 47 minecraft:torch
+p 48 minecraft:cobblestone_wall[east=none,north=none,south=tall,up=true,waterlogged=false,west=tall]
+p 49 minecraft:cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=low]
+p 50 minecraft:gray_wool
+p 51 minecraft:cyan_terracotta
+r 106 653 1*1 2*1 3*1 0*8
+r 106 654 2*2 0*6 2*1 0*2
+r 106 655 2*1 0*8 4*1 0*1
+r 106 656 3*2 5*1 0*5 2*1 0*2
+r 106 657 3*1 2*2 0*4 3*1 0*3
+r 106 658 3*1 2*1 6*1 3*1 7*1 8*1 2*1 0*4
+r 106 659 1*2 6*1 2*2 3*1 0*5
+r 106 660 3*1 1*1 3*1 1*1 2*2 0*5
+r 106 661 3*2 1*1 3*2 2*1 9*1 0*4
+r 106 662 3*1 10*1 3*1 1*1 3*1 2*1 11*1 0*4
+r 106 663 0*3 12*2 0*1 11*1 0*4
+r 106 664 0*2 12*2 0*2 8*1 13*2 0*2
+r 106 665 0*6 14*1 0*4
+r 106 666 0*6 15*1 0*4
+r 106 667 0*6 16*1 0*4
+r 106 668 0*6 8*1 13*2 0*2
+r 106 669 0*4 12*1 0*1 11*1 0*4
+r 107 653 1*1 3*2 0*4 17*1 0*3
+r 107 654 2*1 3*1 0*6 3*1 0*2
+r 107 655 2*1 0*8 2*1 0*1
+r 107 656 2*1 3*1 0*6 3*1 0*2
+r 107 657 1*1 3*1 2*1 0*4 18*1 0*3
+r 107 658 3*1 2*2 3*1 0*1 8*1 3*1 0*4
+r 107 659 3*1 1*1 6*2 2*1 3*1 0*5
+r 107 660 1*1 3*3 2*1 3*1 0*5
+r 107 661 1*4 3*1 9*1 2*1 0*4
+r 107 662 3*1 1*2 3*2 9*3 0*3
+r 107 663 1*1 3*1 1*1 3*2 1*3 0*3
+r 107 664 3*5 1*2 9*1 0*3
+r 107 665 12*2 0*4 9*1 15*1 0*3
+r 107 666 0*6 9*1 15*1 0*3
+r 107 667 0*4 12*1 0*1 1*1 15*1 0*3
+r 107 668 0*4 12*1 0*1 1*2 0*3
+r 107 669 1*6 3*2 0*3
+r 108 653 1*1 2*1 3*1 0*2 19*1 0*1 2*1 20*2 0*1
+r 108 654 3*1 2*1 13*6 3*1 20*2
+r 108 655 2*1 0*8 3*1 20*1
+r 108 656 2*1 3*1 0*6 2*1 20*2
+r 108 657 3*3 0*2 19*1 0*1 3*1 20*2 0*1
+r 108 658 1*2 3*1 6*1 0*1 19*1 3*1 20*2 0*2
+r 108 659 1*1 3*1 1*1 3*1 2*2 20*2 0*3
+r 108 660 1*2 3*4 20*1 0*4
+r 108 661 3*1 1*1 3*3 2*2 0*4
+r 108 662 1*1 3*1 1*1 3*1 1*1 9*2 0*4
+r 108 663 3*1 1*1 3*2 1*1 9*1 2*1 0*4
+r 108 664 1*4 3*1 9*1 2*1 1*1 0*3
+r 108 665 1*1 3*2 1*4 9*1 0*3
+r 108 666 3*3 1*1 3*1 1*3 0*3
+r 108 667 1*2 3*4 2*1 3*1 0*3
+r 108 668 3*1 1*4 2*2 3*1 0*3
+r 108 669 1*2 3*1 1*2 2*2 0*4
+r 109 653 1*1 3*1 1*1 21*5 22*1 0*2
+r 109 654 2*1 3*1 21*7 22*1 0*1
+r 109 655 2*1 21*9 22*1
+r 109 656 3*2 21*6 23*1 22*1 0*1
+r 109 657 3*2 1*1 21*4 24*1 22*1 0*2
+r 109 658 3*2 1*2 21*3 22*1 0*3
+r 109 659 1*3 25*1 26*1 21*1 22*1 0*4
+r 109 660 3*1 1*2 3*1 26*1 3*1 0*5
+r 109 661 1*1 3*1 1*1 3*1 1*1 3*1 26*1 0*4
+r 109 662 3*1 1*4 3*1 9*1 0*4
+r 109 663 3*2 1*3 2*2 0*4
+r 109 664 1*2 3*1 1*1 3*1 9*1 2*1 0*4
+r 109 665 1*2 3*1 1*2 2*2 0*4
+r 109 666 1*2 3*1 1*2 3*1 2*1 0*4
+r 109 667 3*3 1*1 3*3 0*4
+r 109 668 3*2 1*1 3*1 1*1 2*2 0*4
+r 109 669 1*1 3*4 2*2 0*4
+r 110 653 3*1 27*1 26*1 22*3 0*5
+r 110 654 3*1 25*1 22*3 0*6
+r 110 655 2*1 22*2 0*2 22*3 0*3
+r 110 656 3*1 26*1 0*1 22*4 0*4
+r 110 657 1*1 25*1 27*1 22*3 0*5
+r 110 658 1*2 3*1 26*1 22*1 0*6
+r 110 659 1*3 2*1 25*1 0*6
+r 110 660 3*1 1*1 3*1 25*2 26*1 0*5
+r 110 661 3*2 1*3 3*1 25*1 0*4
+r 110 662 3*1 1*1 3*1 1*1 3*1 2*1 25*1 0*4
+r 110 663 1*3 3*1 1*1 3*1 9*1 0*4
+r 110 664 3*1 1*3 3*1 2*2 0*4
+r 110 665 1*5 3*1 9*1 0*4
+r 110 666 3*1 1*2 3*1 1*1 2*2 0*4
+r 110 667 1*4 3*1 1*1 2*1 0*4
+r 110 668 1*1 3*1 1*2 3*2 2*1 0*4
+r 110 669 1*3 3*1 1*1 2*2 0*4
+r 111 653 26*1 27*1 26*1 17*1 0*7
+r 111 654 2*1 27*1 17*1 0*8
+r 111 655 3*1 0*10
+r 111 656 2*1 6*1 0*9
+r 111 657 27*1 26*1 2*1 0*8
+r 111 658 1*1 27*1 3*1 26*1 0*7
+r 111 659 1*2 2*2 26*1 0*6
+r 111 660 1*3 27*1 3*1 26*1 0*5
+r 111 661 3*3 1*1 27*1 2*1 25*1 0*4
+r 111 662 1*2 3*1 1*2 2*1 26*1 0*4
+r 111 663 1*4 3*1 1*1 2*1 11*1 0*3
+r 111 664 1*3 3*1 1*1 2*1 26*1 0*4
+r 111 665 3*1 1*4 3*1 2*1 0*4
+r 111 666 1*1 3*3 1*2 3*1 17*1 0*3
+r 111 667 3*1 1*1 3*1 1*3 3*1 17*1 0*3
+r 111 668 1*2 3*3 1*1 2*1 0*4
+r 111 669 3*1 1*1 3*1 1*2 2*2 0*4
+r 112 653 2*3 1*1 0*7
+r 112 654 2*2 1*1 0*8
+r 112 655 28*1 1*1 0*9
+r 112 656 29*1 30*1 31*1 0*8
+r 112 657 32*1 3*1 2*1 11*1 0*7
+r 112 658 32*3 3*1 17*1 0*6
+r 112 659 3*1 29*3 2*1 17*1 0*5
+r 112 660 3*5 25*1 0*5
+r 112 661 3*2 2*1 32*1 2*1 32*1 26*1 33*1 0*3
+r 112 662 3*3 32*1 29*2 2*1 34*1 0*3
+r 112 663 2*1 3*1 32*1 2*1 32*1 3*2 35*1 0*3
+r 112 664 2*1 3*1 2*1 3*1 36*1 3*2 33*1 0*3
+r 112 665 2*1 1*1 3*2 32*2 2*1 34*1 0*3
+r 112 666 2*1 3*2 26*1 29*1 32*1 3*1 37*1 0*3
+r 112 667 2*1 1*1 3*1 1*1 27*1 3*2 37*1 0*3
+r 112 668 3*1 1*2 3*1 1*2 3*1 37*1 0*3
+r 112 669 3*1 1*5 3*1 0*4
+r 113 653 0*3 35*2 0*6
+r 113 654 0*2 35*2 0*7
+r 113 655 0*1 35*2 0*8
+r 113 656 38*1 35*2 0*8
+r 113 657 0*1 29*1 35*2 0*7
+r 113 658 0*3 35*1 39*1 0*6
+r 113 659 0*2 38*1 40*1 35*1 4*1 0*5
+r 113 660 0*4 41*1 35*2 0*4
+r 113 661 0*5 42*1 35*2 0*3
+r 113 662 0*6 43*1 35*1 0*3
+r 113 663 0*5 32*2 35*1 0*3
+r 113 664 0*1 44*1 26*1 29*1 36*1 45*1 32*1 35*1 0*3
+r 113 665 0*1 25*1 26*2 32*1 29*2 35*1 0*3
+r 113 666 26*1 25*1 1*1 26*1 25*1 29*2 35*1 0*3
+r 113 667 27*1 1*2 26*1 27*1 2*1 32*1 35*1 0*3
+r 113 668 1*7 35*1 0*3
+r 113 669 26*1 3*1 1*2 3*2 43*1 35*1 0*3
+r 114 658 0*3 41*1 39*1 0*6
+r 114 659 0*4 41*1 0*6
+r 114 661 0*6 46*1 0*4
+r 114 662 0*6 41*2 0*3
+r 114 664 0*1 47*1 26*1 0*8
+r 114 665 0*1 25*1 27*1 26*1 29*1 0*6
+r 114 666 26*2 25*1 26*1 27*1 38*1 0*5
+r 114 667 26*1 25*1 1*1 26*1 1*2 29*1 0*4
+r 114 668 26*1 1*1 3*1 1*2 3*1 0*5
+r 114 669 26*1 25*1 1*1 3*2 1*1 48*1 0*4
+r 115 664 0*2 26*1 0*8
+r 115 665 0*2 2*1 25*1 0*7
+r 115 666 26*2 25*1 26*2 0*6
+r 115 667 26*1 1*1 3*1 1*2 3*1 0*5
+r 115 668 1*6 0*5
+r 115 669 27*1 3*1 1*1 3*1 1*1 3*1 49*1 0*4
+r 116 665 0*2 46*1 26*1 0*7
+r 116 666 26*1 25*1 26*3 0*6
+r 116 667 25*2 3*1 1*3 0*5
+r 116 668 26*1 1*1 3*2 1*2 0*5
+r 116 669 27*1 26*1 1*1 3*3 0*5
+r 117 665 0*3 27*1 0*7
+r 117 666 0*3 26*1 25*1 0*6
+r 117 667 0*3 3*1 1*2 0*5
+r 117 668 0*3 1*2 3*1 0*5
+r 117 669 0*4 3*1 1*1 0*5
+r 118 666 0*4 26*1 0*6
+r 118 667 0*4 1*2 0*5
+r 118 668 0*4 1*2 0*5
+r 118 669 0*4 1*1 3*1 0*5
+r 119 666 0*4 25*1 0*6
+r 119 667 0*4 50*1 3*1 0*5
+r 119 668 0*5 1*1 0*5
+r 119 669 0*5 1*1 0*5
+r 120 665 0*4 50*1 0*6
+r 120 666 0*5 51*1 0*5
+r 120 667 0*5 50*1 0*5
+r 120 668 0*5 1*1 0*5
+r 120 669 0*3 1*1 0*1 1*1 0*5

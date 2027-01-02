@@ -755,6 +755,8 @@ public class SlayerGameTest implements FabricClientGameTest {
      * is finished before any of them is touched.
      */
     private void miniboss() {
+        // One's own comes where one just killed, so near the player, who is roaming here.
+        waitUntil(1200, () -> context.computeOnClient(mc -> mc.player.position().distanceTo(new Vec3(4.5, FEET, -3.5))) < 10);
         chat("§c§lMINIBOSS! §fA §5Voidling Radical §fspawned!");
         summon("enderman", 4, 0, -4, "NoAI:1b,PersistenceRequired:1b,Tags:[\"mini\"]");
         summon("armor_stand", 4, 3.2, -4, STAND + ",Tags:[\"mini_line\"],CustomName:\"[Lv448] Voidling Radical 15M/15M❤\"");

@@ -27,9 +27,9 @@ import java.util.regex.Pattern;
  * @param etherMana      its mana cost
  */
 public record TeleportItem(int slot, int instantRange, int instantMana, int etherRange, int etherMana) {
-    private static final Pattern TELEPORT_AHEAD = Pattern.compile("Teleport (\\d+) blocks? ahead");
-    private static final Pattern UP_TO = Pattern.compile("up to (\\d+) blocks?");
-    private static final Pattern MANA_COST = Pattern.compile("Mana Cost: ([\\d,]+)");
+    private static final Pattern TELEPORT_AHEAD = Pattern.compile("Teleport (\\d+)\\s+blocks?\\s+ahead");
+    private static final Pattern UP_TO = Pattern.compile("up\\s+to\\s+(\\d+)\\s+blocks?");
+    private static final Pattern MANA_COST = Pattern.compile("Mana Cost:\\s+([\\d,]+)");
 
     public boolean hasEtherwarp() {
         return etherRange > 0;
@@ -44,36 +44,32 @@ public record TeleportItem(int slot, int instantRange, int instantMana, int ethe
      * section it follows. Returns null when the lore has neither ability.
      */
     public static TeleportItem parse(int slot, List<String> lore) {
-        int iRange = 0;
-        int iMana = 0;
-        int eRange = 0;
-        int eMana = 0;
-        String section = "";
+        // Read as whole sections: a long line is broken anywhere, as in "up" / "to 61 blocks away.".
+        StringBuilder instant = new StringBuilder();
+        StringBuilder ether = new StringBuilder();
+        StringBuilder section = null;
         for (String raw : lore) {
             String line = HypixelUtil.strip(raw).trim();
             if (line.startsWith("Ability:")) {
-                section = line.contains("Ether Transmission") ? "ether"
-                        : line.contains("Instant Transmission") ? "instant" : "other";
-                continue;
-            }
-            Matcher m;
-            if (section.equals("instant") && iRange == 0 && (m = TELEPORT_AHEAD.matcher(line)).find()) {
-                iRange = Integer.parseInt(m.group(1));
-            } else if (section.equals("ether") && eRange == 0 && (m = UP_TO.matcher(line)).find()) {
-                eRange = Integer.parseInt(m.group(1));
-            } else if ((m = MANA_COST.matcher(line)).find()) {
-                int cost = Integer.parseInt(m.group(1).replace(",", ""));
-                if (section.equals("instant")) {
-                    iMana = cost;
-                } else if (section.equals("ether")) {
-                    eMana = cost;
-                }
+                section = line.contains("Ether Transmission") ? ether : line.contains("Instant Transmission") ? instant : null;
+            } else if (section != null) {
+                section.append(line).append(' ');
             }
         }
+        int iRange = number(TELEPORT_AHEAD, instant);
+        int iMana = number(MANA_COST, instant);
+        int eRange = number(UP_TO, ether);
+        int eMana = number(MANA_COST, ether);
         if (iRange == 0 && eRange == 0) {
             return null;
         }
         return new TeleportItem(slot, iRange, iMana, eRange, eMana);
+    }
+
+    /** The number {@code what} finds in {@code text}, 0 when it isn't there. */
+    private static int number(Pattern what, CharSequence text) {
+        Matcher m = what.matcher(text);
+        return m.find() ? Integer.parseInt(m.group(1).replace(",", "")) : 0;
     }
 
     /** The best teleport item on the hotbar (Etherwarp first, then the longest Instant Transmission), or null. */
@@ -98,6 +94,9 @@ public record TeleportItem(int slot, int instantRange, int instantMana, int ethe
                 best = t;
             }
         }
+        io.github.bogdanvelicu.kelpie.util.client.ActionRecorder.changed("path", "teleport item", best == null ? "none"
+                : "teleports " + best.instantRange + " blocks for " + best.instantMana + " mana, etherwarps "
+                        + (best.hasEtherwarp() ? best.etherRange + " blocks for " + best.etherMana : "not at all"));
         return best;
     }
 }
