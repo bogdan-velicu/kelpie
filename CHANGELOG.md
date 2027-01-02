@@ -5,6 +5,10 @@ follow [Semantic Versioning](https://semver.org/) with the 0.x rules in [CONTRIB
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-02
+
+One fix, for Minecraft 26.4. Nothing changes on 26.2.
+
 ### Fixed
 
 - Minecraft 26.4: the Kelpie menu takes your clicks as it should. In 0.1.0 and 0.2.0 a left click did what a right click does, and
@@ -100,6 +104,7 @@ played on Hypixel and which have only been tested in simulation.
   player names), for working out new features from real play. [How to use it](docs/RECORDING.md).
 - Outcome records of walks and commissions, summed up by `/kelpie stats`.
 
-[Unreleased]: https://github.com/bogdan-velicu/kelpie/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/bogdan-velicu/kelpie/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/bogdan-velicu/kelpie/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/bogdan-velicu/kelpie/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bogdan-velicu/kelpie/releases/tag/v0.1.0
