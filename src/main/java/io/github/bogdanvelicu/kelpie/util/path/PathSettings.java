@@ -14,6 +14,8 @@ public final class PathSettings {
 
     /** Highest drop (blocks) the path may take in one step. */
     public int maxFall = 3;
+    /** Drops up to this deep are taken too, damage or not: the player is somewhere nothing else leads out of. 0 = not. */
+    int escapeFall;
     /** Highest ledge (blocks) the path may jump up onto in one step; see {@link #applyJumpBoost}. */
     public int maxJump = 1;
     /** Raise {@link #maxJump}/{@link #maxFall} to the player's Jump Boost when a walk searches (default on). */
@@ -76,6 +78,11 @@ public final class PathSettings {
     public int flightRange = 0;
     /** Mana per hop. */
     public double flightMana = 0;
+    /** Etherwarp reach (blocks) for {@link PathNode.Move#WARP} moves, 0 = none, and the mana one takes. */
+    public int warpRange = 0;
+    public double warpMana = 0;
+    /** Floors (feet blocks) an Etherwarp did not get to: not tried again on this walk. */
+    public it.unimi.dsi.fastutil.longs.LongOpenHashSet noWarp = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
     /** Mana the plan may spend at once, and what comes back per tick: a hop beyond both costs the wait for its mana. */
     public double manaSpare = Double.MAX_VALUE;
     public double manaPerTick = 0;
@@ -183,7 +190,7 @@ public final class PathSettings {
         }
         jumpAmplifier = Math.max(-1, amplifier);
         maxJump = climbWith(amplifier);
-        maxFall = amplifier < 0 ? plainFall : Math.max(plainFall, 3 + amplifier + 1);
+        maxFall = Math.max(escapeFall, amplifier < 0 ? plainFall : Math.max(plainFall, 3 + amplifier + 1));
         return this;
     }
 
@@ -191,6 +198,11 @@ public final class PathSettings {
     int climbWith(int amplifier) {
         int plain = plainJump < 0 ? maxJump : plainJump;
         return amplifier < 0 ? plain : Math.max(plain, (int) Math.floor(jumpPeak(amplifier) - 0.15));
+    }
+
+    /** The highest rise (blocks, from the floor stood on to the floor landed on) a jump may be planned for. */
+    double jumpRise() {
+        return jumpAmplifier < 0 ? maxJump + 0.2 : Math.max(maxJump, jumpPeak(jumpAmplifier) - 0.15);
     }
 
     public PathSettings teleport(boolean v) {
@@ -212,6 +224,13 @@ public final class PathSettings {
     public PathSettings flight(int range, double mana) {
         flightRange = Math.max(0, range);
         flightMana = Math.max(0, mana);
+        return this;
+    }
+
+    /** Enable Etherwarps of up to {@code range} blocks costing {@code mana} each. */
+    public PathSettings warp(int range, double mana) {
+        warpRange = Math.max(0, range);
+        warpMana = Math.max(0, mana);
         return this;
     }
 
@@ -294,6 +313,7 @@ public final class PathSettings {
     public PathSettings copy() {
         PathSettings c = new PathSettings();
         c.maxFall = maxFall;
+        c.escapeFall = escapeFall;
         c.maxJump = maxJump;
         c.useJumpBoost = useJumpBoost;
         c.stepHeight = stepHeight;
@@ -325,6 +345,9 @@ public final class PathSettings {
         c.runAllowance = runAllowance;
         c.hopTicks = hopTicks;
         c.flightMana = flightMana;
+        c.warpRange = warpRange;
+        c.warpMana = warpMana;
+        c.noWarp = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(noWarp);
         c.manaSpare = manaSpare;
         c.manaPerTick = manaPerTick;
         c.manaMost = manaMost;

@@ -165,6 +165,43 @@ class WalkSimTest {
     }
 
     /**
+     * Tall climbs from every kind of low floor and with every Jump Boost: each one planned is made. From a slab the
+     * walker lined up forever and never jumped (Mob Farm, two minutes under a ledge), and a ledge just within reach
+     * of a whole block is half a block too high.
+     */
+    @Test
+    void tallClimbsFromLowFloorsAreMade() {
+        BlockState snow = Blocks.SNOW.defaultBlockState();
+        List<BlockState> floors = List.of(STONE, Blocks.SMOOTH_STONE_SLAB.defaultBlockState(),
+                Blocks.OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.WEST),
+                snow.setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, 4));
+        List<String> wrong = new java.util.ArrayList<>();
+        int made = 0;
+        for (int boost = 2; boost <= 6; boost++) {
+            MoveSim.Stats stats = new MoveSim.Stats(0.39676, boost, 1.2f);
+            for (BlockState floor : floors) {
+                for (int h = 2; h <= 6; h++) {
+                    int top = 100 + h;
+                    SnapWorld w = world((x, y, z) -> x >= 5 ? y <= top ? STONE : null : y == 100 ? floor : null);
+                    PathResult r = Pathfinder.search(w.snap(), new BlockPos(2, 101, 0), Goal.block(new BlockPos(7, 101 + h, 0)),
+                            new PathSettings().allowWater(false).applyJumpBoost(boost - 1).stepHeight(1.2f), () -> false, System.nanoTime());
+                    if (r.status() != PathResult.Status.FOUND) {
+                        continue;
+                    }
+                    SimWalk.Result res = SimWalk.walk(w, r.nodes(), stats, 400);
+                    made++;
+                    if (!res.arrived()) {
+                        wrong.add("boost " + boost + ", " + h + " up from " + floor + ": " + res);
+                    }
+                }
+            }
+        }
+        System.out.println("[tall climbs] " + made + " planned");
+        assertTrue(made >= 40, "only " + made + " climbs planned");
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+    }
+
+    /**
      * The Upper Mines vein stand spot: a ledge at y 177 over an overhang (174-176) with a
      * one-block hole below it, launched by a 5-block Jump Boost VI climb from the open column beside. The walker
      * drifted into the hole before rising and jumped into the overhang for 11 s.

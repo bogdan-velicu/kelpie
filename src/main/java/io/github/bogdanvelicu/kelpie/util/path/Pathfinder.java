@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -131,7 +133,7 @@ public final class Pathfinder {
         int z = (int) Math.floor(p.getZ());
         int y = (int) Math.floor(p.getY() + (p.onGround() ? 0.5 : 0.0));
         if (p.onGround() || p.isInWater()) {
-            return new BlockPos(x, y, z);
+            return beside(mc.level, new BlockPos(x, y, z), p.position());
         }
         for (int d = 0; d <= 4; d++) {
             BlockPos below = new BlockPos(x, y - d - 1, z);
@@ -141,6 +143,31 @@ public final class Pathfinder {
             }
         }
         return new BlockPos(x, y, z);
+    }
+
+    /**
+     * Where a player at {@code feet} in {@code at} stands: {@code at}, unless that is taken by a fence or the like they
+     * stand against. No way leads through that, so it is the place next to it that they are partly in.
+     */
+    static BlockPos beside(BlockGetter level, BlockPos at, Vec3 feet) {
+        if (BlockClass.has(BlockClass.of(level.getBlockState(at)), BlockClass.PASSABLE)) {
+            return at;
+        }
+        BlockPos best = at;
+        double least = Double.MAX_VALUE;
+        for (int x = (int) Math.floor(feet.x - 0.3); x <= (int) Math.floor(feet.x + 0.3); x++) {
+            for (int z = (int) Math.floor(feet.z - 0.3); z <= (int) Math.floor(feet.z + 0.3); z++) {
+                BlockPos c = new BlockPos(x, at.getY(), z);
+                double d = Math.hypot(x + 0.5 - feet.x, z + 0.5 - feet.z);
+                if (d < least && BlockClass.has(BlockClass.of(level.getBlockState(c)), BlockClass.PASSABLE)
+                        && BlockClass.has(BlockClass.of(level.getBlockState(c.above())), BlockClass.PASSABLE)
+                        && BlockClass.has(BlockClass.of(level.getBlockState(c.below())), BlockClass.STANDABLE)) {
+                    least = d;
+                    best = c;
+                }
+            }
+        }
+        return best;
     }
 
     // --- snapshot --------------------------------------------------------------------------------
@@ -714,8 +741,12 @@ public final class Pathfinder {
 
         /** Whether the floor one level up at (x + dx, z + dz) is low enough to walk onto from (x, y, z). */
         private boolean stepsUp(int x, int y, int z, int dx, int dz) {
-            double rise = 1 + BlockClass.top(snap.get(x + dx, y, z + dz), dx, dz) - BlockClass.top(snap.get(x, y - 1, z));
-            return rise <= s.stepHeight;
+            return rise(x, y, z, dx, dz, 1) <= s.stepHeight;
+        }
+
+        /** Blocks from the floor of (x, y, z) up to the floor {@code h} levels higher at (x + dx, z + dz). */
+        private double rise(int x, int y, int z, int dx, int dz, int h) {
+            return h + BlockClass.top(snap.get(x + dx, y + h - 1, z + dz), dx, dz) - BlockClass.top(snap.get(x, y - 1, z));
         }
 
         /**
@@ -733,6 +764,24 @@ public final class Pathfinder {
             return body(nx, y, nz) && walkable(nx, y - 1, nz) ? y - 1 : Integer.MIN_VALUE;
         }
 
+        /**
+         * With Jump Boost, up onto the edge of a floor that hangs in the air beside (x, y, z): a deck, a bridge, a gallery. As
+         * onto a ledge the jump goes straight up first, so what is below the edge does not matter.
+         */
+        private void deck(int x, int y, int z, int nx, int nz, List<Edge> out) {
+            if (!floor(x, y, z) || !passable(x, y + 3, z)) {
+                return;
+            }
+            for (int h = 2; h <= s.maxJump && passable(x, y + h + 2, z); h++) {
+                if (walkable(nx, y + h, nz) && !water(nx, y + h, nz)) {
+                    if (rise(x, y, z, nx - x, nz - z, h) <= s.jumpRise()) {
+                        add(out, nx, y + h, nz, 1 + jumpCost(h), PathNode.Move.ASCEND);
+                    }
+                    return;
+                }
+            }
+        }
+
         void neighbours(int x, int y, int z, List<Edge> out) {
             boolean inWater = water(x, y, z);
             boolean headroom = passable(x, y + 2, z);
@@ -747,8 +796,12 @@ public final class Pathfinder {
                 int nz = z + dz;
                 double step = diag ? 1.41421356 : 1.0;
 
+                boolean jumps = !diag && s.maxJump > 1 && headroom && !inWater;
                 if (walkable(nx, y, nz)) {
                     add(out, nx, y, nz, step, diag ? PathNode.Move.DIAGONAL : PathNode.Move.WALK);
+                    if (jumps) {
+                        deck(x, y, z, nx, nz, out);
+                    }
                     continue;
                 }
                 if (!diag && s.dig != null && !inWater) {
@@ -775,6 +828,9 @@ public final class Pathfinder {
                             break; // ceiling over the take-off
                         }
                         if (walkable(nx, y + h, nz)) {
+                            if (!inWater && floor(x, y, z) && rise(x, y, z, dx, dz, h) > s.jumpRise()) {
+                                break; // from a slab the same ledge is half a block higher
+                            }
                             add(out, nx, y + h, nz, step + jumpCost(h), PathNode.Move.ASCEND);
                             up = true;
                         } else if (passable(nx, y + h, nz) && passable(nx, y + h + 1, nz)) {
@@ -787,6 +843,9 @@ public final class Pathfinder {
                 }
                 if (!body(nx, y, nz)) {
                     continue;
+                }
+                if (jumps) {
+                    deck(x, y, z, nx, nz, out);
                 }
                 // Column is open but has no floor: drop down it...
                 for (int fall = 1; fall <= s.maxFall; fall++) {

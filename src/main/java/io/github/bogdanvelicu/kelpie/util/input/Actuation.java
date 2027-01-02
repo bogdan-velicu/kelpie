@@ -34,6 +34,7 @@ public final class Actuation {
 
     /** Register the tick drivers and chunk events. Called once from the mod initializer. */
     public static void init() {
+        Strikes.init();
         ClientTickEvents.START_CLIENT_TICK.register(client -> startTick());
         ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
             SentChunks.arrived(level, chunk.getPos().x(), chunk.getPos().z());
@@ -49,6 +50,7 @@ public final class Actuation {
         if (mc.level != lastLevel) {
             onWorldChange(lastLevel == null ? "world loaded" : mc.level == null ? "left world" : "world changed");
             lastLevel = mc.level;
+            Strikes.forget();
         }
         io.github.bogdanvelicu.kelpie.util.event.LocationListener.tick();
         PathExecutor.tickAll();
@@ -57,7 +59,7 @@ public final class Actuation {
 
     /** Called from {@code ClientTickEvents.END_CLIENT_TICK}, after modules ticked. */
     public static void endTick() {
-        if (held) {
+        if (held()) {
             RotationManager.reset(); // macros ask again every tick; none is carried out until the hold ends
         } else if (ScreenPolicy.paused()) {
             RotationManager.pause(); // nobody turns with their inventory open
@@ -92,6 +94,7 @@ public final class Actuation {
     }
 
     private static boolean held;
+    private static boolean away;
 
     /** Pauses everything that plays for the player, as an open inventory does, and holds the view still. */
     public static void hold(boolean hold) {
@@ -99,7 +102,16 @@ public final class Actuation {
     }
 
     public static boolean held() {
-        return held;
+        return held || away;
+    }
+
+    /** Somebody plays from another game (remote play): everything here is held until they hand back. */
+    public static void away(boolean elsewhere) {
+        away = elsewhere;
+    }
+
+    public static boolean away() {
+        return away;
     }
 
     /** Switches off every module that has control of the player, except {@code asking}, and ends all walks, keys and turns. */

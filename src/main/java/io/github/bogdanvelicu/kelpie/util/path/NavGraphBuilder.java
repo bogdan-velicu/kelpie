@@ -50,7 +50,7 @@ public final class NavGraphBuilder {
                                  int maxZ, PathSettings settings, double range, Consumer<String> log) {
         long t0 = System.nanoTime() / 1_000_000;
         PathSettings walk = settings.copy().wallPenalty(0); // edges are priced by length alone
-        walk.flight(0, 0);
+        walk.flight(0, 0).warp(0, 0);
         Pathfinder.Grid g = new Pathfinder.Grid(snap, walk);
 
         // 1-2. Cells and nodes.

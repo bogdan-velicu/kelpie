@@ -1,8 +1,10 @@
 package io.github.bogdanvelicu.kelpie.util.path;
 
+import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.util.client.Clock;
 import io.github.bogdanvelicu.kelpie.util.client.DebugLog;
 import io.github.bogdanvelicu.kelpie.util.hypixel.HypixelUtil;
+import io.github.bogdanvelicu.kelpie.util.hypixel.SkyblockIsland;
 import io.github.bogdanvelicu.kelpie.util.input.ScreenPolicy;
 import io.github.bogdanvelicu.kelpie.util.world.SentChunks;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -12,19 +14,25 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
  * Walks to a place anywhere on the island, also when its blocks or the way there have not arrived yet. A single
  * {@link PathExecutor} walk cannot: to the pathfinder an unloaded chunk is a wall.
  *
- * <p>It walks in legs. On an island with a {@link NavGraph} the way is known beforehand and a leg ends at its last node
- * that is loaded. Elsewhere, or when that fails, a leg ends at the edge of what has been seen, where the way on to the
+ * <p>It walks in legs. On an island with an {@link IslandMap} a leg ends a little way ahead on the map's way, and the next
+ * one begins before the player gets there, so the walk keeps to the way people take. What lies ahead is checked as soon as
+ * its blocks arrive, and led around where it can't be walked. With only a {@link NavGraph} a leg ends at its last node that
+ * is loaded. Elsewhere, or when that fails, a leg ends at the edge of what has been seen, where the way on to the
  * goal promises to be shortest ({@link Goal#explore}); the next leg is searched as soon as the chunk behind that edge
  * arrives, usually long before the player gets there. Everything seen on the way is kept in a {@link TerrainMemory}, so
  * a dead end is walked into once: each leg ends somewhere new until the goal is reached or nothing new is left. Then, or
- * when leg after leg fails without getting nearer, it walks as near as it can and ends as failed.
+ * when leg after leg fails without getting nearer, it walks as near as it can, and ends as failed unless that
+ * brought it on.
  *
  * <p>The owner calls {@link #tick} every client tick; the walk ends with {@code onArrive} or {@code onFail}.
  */
@@ -37,6 +45,18 @@ public final class FarWalk {
     static final double RETRY_AFTER = 8;
     /** A graph leg is extended when its end is this near (blocks). */
     static final double LEG_NEAR = 40;
+
+    /** A walk shorter than this (blocks) needs no map: all of it is in sight. */
+    static final double MAP_FROM = 32;
+    /** A leg along the map ends at most this far (blocks) ahead; further when it may teleport. */
+    static final double MAP_LEG = 48;
+    static final double MAP_LEG_TELEPORTING = 96;
+    /** This near (blocks) to its end the next one begins. */
+    static final double MAP_LEG_NEAR = 28;
+    /** How often (ms) to look whether more of the map's way can be checked. */
+    static final long CHECK_MS = 1_000;
+    /** Failed legs after which the walk goes on without the map. */
+    static final int MAX_DETOURS = 3;
 
     /** Failed legs in a row that did not bring the walk {@link #RETRY_AFTER} blocks nearer to the goal before it gives up. */
     static final int MAX_SETBACKS = 3;
@@ -69,6 +89,16 @@ public final class FarWalk {
     /** The graph's way to the goal and the node the current leg ends at ({@link Mode#GRAPH}). */
     private List<BlockPos> route;
     private int routeAt;
+    /** The island's map when {@link #route} is from it, else null. */
+    private IslandMap map;
+    /** The point of the map's way the player is at. */
+    private int routePassed;
+    /** The last point of the map's way known to be reachable. */
+    private int routeChecked;
+    private Set<IslandMap.Link> blocked = Set.of();
+    private int detours;
+    private CompletableFuture<IslandMap.Plan> planning;
+    private long plannedMapAt;
     /** Set by the leg's callbacks, handled in {@link #tick}: a callback must not start the next leg itself. */
     private boolean legArrived;
     private String legFailed;
@@ -118,12 +148,82 @@ public final class FarWalk {
         LocalPlayer p = Minecraft.getInstance().player;
         ClientLevel level = Minecraft.getInstance().level;
         w.world = level;
-        if (p != null && level != null && !loaded(level, to)) {
-            w.route = NavPlanner.route(NavPlanner.forArea(HypixelUtil.area()), p.blockPosition(), to);
+        if (p != null && level != null && dig == null && !p.blockPosition().closerThan(to, MAP_FROM)) {
+            w.map = IslandMap.of(SkyblockIsland.of(HypixelUtil.area()));
         }
-        w.mode = w.route == null ? Mode.EXPLORE : Mode.GRAPH;
+        if (w.map == null && p != null && level != null) {
+            w.withoutMap(p, level);
+        } else {
+            w.mode = w.map == null ? Mode.EXPLORE : Mode.GRAPH;
+        }
         w.next();
         return w;
+    }
+
+    /** The way to a place that is not loaded by the {@link NavGraph}, if the island has one. */
+    private void withoutMap(LocalPlayer p, ClientLevel level) {
+        map = null;
+        routeAt = 0;
+        route = dig != null || loaded(level, to) ? null
+                : NavPlanner.route(NavPlanner.forArea(HypixelUtil.area()), p.blockPosition(), to);
+        mode = route == null ? Mode.EXPLORE : Mode.GRAPH;
+    }
+
+    /** Finds the map's way, then checks more of it whenever more has been seen. */
+    private void planOnMap(LocalPlayer p, ClientLevel level, boolean seenAll) {
+        if (planning != null) {
+            if (planning.isDone()) {
+                IslandMap.Plan plan = planning.join();
+                planning = null;
+                planned(p, level, plan);
+            }
+            return;
+        }
+        if (route == null && !Pathfinder.floorKnown() && Clock.now() - progressAt < CHUNK_WAIT_MS) {
+            return; // falling: the way begins where that ends
+        }
+        if (route == null ? !seenAll : routeChecked >= route.size() - 1 || Clock.now() - plannedMapAt < CHECK_MS
+                || !there(route.get(routeChecked + 1), TerrainMemory.of(level), memory)) {
+            return;
+        }
+        plannedMapAt = Clock.now();
+        BlockPos from = Pathfinder.playerStart();
+        BlockPos end = to;
+        int r = Minecraft.getInstance().options.getEffectiveRenderDistance() + 1 << 4;
+        BlockSnapshot snap = BlockSnapshot.capture(level, from.getX() - r, 0, from.getZ() - r, from.getX() + r, 0, from.getZ() + r, memory);
+        MoveSim.Stats stats = PathExecutor.stats(p);
+        PathSettings s = new PathSettings().applyJumpBoost(stats.jumpBoost() - 1).stepHeight(stats.stepHeight());
+        List<BlockPos> walked = route == null ? List.of() : List.copyOf(route.subList(0, routeChecked + 1));
+        Set<IslandMap.Link> known = blocked;
+        IslandMap on = map;
+        CompletableFuture<IslandMap.Plan> f = new CompletableFuture<>();
+        planning = f;
+        Pathfinder.runAsync(() -> {
+            try {
+                f.complete(on.plan(snap, walked, from, end, s, known, f::isDone));
+            } catch (RuntimeException e) {
+                Kelpie.LOGGER.error("Planning on the island's map failed", e);
+                f.complete(new IslandMap.Plan(null, -1, known));
+            }
+        });
+    }
+
+    private void planned(LocalPlayer p, ClientLevel level, IslandMap.Plan plan) {
+        blocked = plan.blocked();
+        if (plan.way() != null && plan.checked() >= 0) {
+            if (route == null) {
+                routeAt = routePassed = 0;
+            }
+            route = plan.way();
+            routeChecked = plan.checked();
+            return;
+        }
+        DebugLog.log("path", "far walk, no way on the map: " + blocked.size() + " links blocked");
+        boolean under = route != null;
+        withoutMap(p, level);
+        if (under) {
+            next();
+        }
     }
 
     /** Longer searches than a plain walk's: the way may lead around anything in sight. */
@@ -136,7 +236,8 @@ public final class FarWalk {
     }
 
     /**
-     * Lets the legs teleport as {@code travel} says ({@link PathSettings#teleport}, {@link PathSettings#manaReserve}); walking only by default.
+     * Lets the legs teleport as {@code travel} says ({@link PathSettings#teleport}, {@link PathSettings#manaReserve});
+     * walking only by default.
      */
     public FarWalk travel(PathSettings travel) {
         this.travel = travel;
@@ -222,6 +323,12 @@ public final class FarWalk {
         boolean seenAll = memory.gather(TerrainMemory.of(level), p.getBlockX() >> 4, p.getBlockZ() >> 4,
                 Minecraft.getInstance().options.getEffectiveRenderDistance() + 1, a.minX(), a.maxX(), a.minZ(), a.maxZ());
         noteProgress(p);
+        if (mode == Mode.GRAPH && map != null) {
+            planOnMap(p, level, seenAll);
+            if (map != null && route == null) {
+                return; // the way is being looked for
+            }
+        }
         if (pending) {
             if (seenAll) {
                 pending = false;
@@ -272,7 +379,7 @@ public final class FarWalk {
     /** While walking: a longer leg as soon as more of the island is there. */
     private void extend(LocalPlayer p, ClientLevel level) {
         if (mode == Mode.GRAPH) {
-            if (p.blockPosition().closerThan(route.get(routeAt), LEG_NEAR) && lastLoaded(level) > routeAt) {
+            if (p.blockPosition().closerThan(route.get(routeAt), map == null ? LEG_NEAR : MAP_LEG_NEAR) && lastLoaded(level) > routeAt) {
                 routeLeg(level, true);
             }
             return;
@@ -356,7 +463,7 @@ public final class FarWalk {
         }
         routeAt = last;
         plannedAt = Clock.now();
-        Goal node = Goal.near(route.get(last), 1);
+        Goal node = map == null ? Goal.near(route.get(last), 1) : IslandMap.about(route.get(last));
         if (walking) {
             leg.retarget(node);
         } else {
@@ -365,20 +472,45 @@ public final class FarWalk {
         return true;
     }
 
-    /** {@link #reach} from where the current leg ends. */
+    /** Where a leg along {@link #route} can end now: {@link #reach} from the current one's end, or a little way ahead on the map's. */
     private int lastLoaded(ClientLevel level) {
-        return reach(route, routeAt, TerrainMemory.of(level), memory);
+        TerrainMemory.Chunks chunks = TerrainMemory.of(level);
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (map == null || p == null) {
+            return reach(route, routeAt, chunks, memory);
+        }
+        double ahead = travel != null && travel.teleport ? MAP_LEG_TELEPORTING : MAP_LEG;
+        routePassed = IslandMap.progress(route, routePassed, p.position(), ahead);
+        return IslandMap.end(route, routePassed, ahead, i -> i <= routeChecked && there(route.get(i), chunks, memory));
     }
 
-    /** The last node of the way before the first one whose chunk is not loaded or not copied yet: a search sees only copies. */
+    /** A leg along the map's way failed though it looked passable: another way from here, or without the map. */
+    private void goAround(LocalPlayer p, ClientLevel level) {
+        if (planning != null) {
+            planning.cancel(false);
+            planning = null;
+        }
+        if (++detours > MAX_DETOURS) {
+            withoutMap(p, level);
+            return;
+        }
+        int next = Math.min(routePassed + 1, route.size() - 1);
+        blocked = new HashSet<>(blocked);
+        blocked.add(new IslandMap.Link(route.get(next - (next > 0 ? 1 : 0)), route.get(next)));
+        route = null;
+    }
+
+    /** Whether a search can use the blocks at {@code pos}: it sees only copies. */
+    private static boolean there(BlockPos pos, TerrainMemory.Chunks chunks, TerrainMemory memory) {
+        int cx = pos.getX() >> 4;
+        int cz = pos.getZ() >> 4;
+        return chunks.loaded(cx, cz) && memory.knows(cx, cz);
+    }
+
+    /** The last node of the way before the first one whose chunk is not loaded or not copied yet. */
     static int reach(List<BlockPos> route, int from, TerrainMemory.Chunks chunks, TerrainMemory memory) {
         int i = from;
-        while (i + 1 < route.size()) {
-            int cx = route.get(i + 1).getX() >> 4;
-            int cz = route.get(i + 1).getZ() >> 4;
-            if (!chunks.loaded(cx, cz) || !memory.knows(cx, cz)) {
-                break;
-            }
+        while (i + 1 < route.size() && there(route.get(i + 1), chunks, memory)) {
             i++;
         }
         return i;
@@ -390,18 +522,29 @@ public final class FarWalk {
             end(PathExecutor.DIG_USELESS);
             return;
         }
-        boolean tooMany = setbacks.tooMany(p.position().distanceTo(Vec3.atBottomCenterOf(to)));
+        if (mode == Mode.GRAPH && map != null && route != null) {
+            goAround(p, world);
+            memory.refresh();
+            next();
+            return;
+        }
+        double left = p.position().distanceTo(Vec3.atBottomCenterOf(to));
+        boolean tooMany = setbacks.tooMany(left);
         boolean gotOn = failedAt == null || failedAt.distanceTo(p.position()) >= RETRY_AFTER;
         failedAt = p.position();
         if (mode == Mode.GRAPH) {
             mode = Mode.EXPLORE;
         } else if (mode == Mode.NEAREST) {
-            done = true;
-            onFail.accept(noWay);
-            return;
+            if (!setbacks.nearerThanMarked(left)) {
+                done = true;
+                onFail.accept(noWay);
+                return;
+            }
+            mode = Mode.EXPLORE; // it did bring the walk on: from here there may be a way
         } else if (why.startsWith("no path") || !gotOn || tooMany) {
             noWay = why.startsWith("no path") ? "no way there on foot that I can find" : "stuck";
             mode = Mode.NEAREST;
+            setbacks.mark(left);
         }
         memory.refresh();
         next();
@@ -411,6 +554,7 @@ public final class FarWalk {
     static final class Setbacks {
         private double nearest = Double.MAX_VALUE;
         private int count;
+        private double marked;
 
         /** Another leg failed, with {@code left} blocks to go as the crow flies. */
         boolean tooMany(double left) {
@@ -419,6 +563,16 @@ public final class FarWalk {
                 count = 0;
             }
             return ++count > MAX_SETBACKS;
+        }
+
+        /** The walk now only goes as near as it can, from {@code left} blocks to go. */
+        void mark(double left) {
+            marked = left;
+        }
+
+        /** Whether that brought it {@link #RETRY_AFTER} blocks on. */
+        boolean nearerThanMarked(double left) {
+            return left <= marked - RETRY_AFTER;
         }
     }
 

@@ -71,10 +71,47 @@ public final class WalkSteer {
 
     private Vec3 smoothAim;
     private int octant;
+    /** The camera is this near (degrees) to the way ahead, and turning there: W will do, for so many ticks. */
+    private static final float TURN_IN = 45;
+    private static final int TURN_TICKS = 4;
+    private int turnTicks;
     /** How the last {@link #steer} picked its aim (diagnostics: tests attribute camera turning to it). */
     String lastBranch = "";
     /** The point the last {@link #steer} aimed at (diagnostics). */
     Vec3 lastAim;
+
+    /**
+     * The eased aim, or the aim itself once the eased one is close by or behind the player while the aim is not: easing takes
+     * several ticks, in which a fast player runs past it and would turn back for it.
+     */
+    private static Vec3 ahead(Vec3 pos, Vec3 eased, Vec3 aim) {
+        double ex = eased.x - pos.x;
+        double ez = eased.z - pos.z;
+        double ax = aim.x - pos.x;
+        double az = aim.z - pos.z;
+        double far = Math.hypot(ax, az);
+        return far >= CAMERA_MIN_AIM && ex * ax + ez * az < CAMERA_MIN_AIM * far ? aim : eased;
+    }
+
+    /** Whether the path goes down within the next nodes: an edge is walked up to gently. */
+    private static boolean dropsSoon(List<PathNode> path, int index) {
+        for (int k = index; k < Math.min(path.size(), index + 4); k++) {
+            if (path.get(k).y() < path.get(k - 1).y()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean onLevel(Vec3 pos, PathNode n) {
+        return Math.abs(pos.y - n.y()) < 0.05;
+    }
+
+    /** Whether the player can walk straight to {@code n}, also from a slab or a step below its level. */
+    private static boolean straightOn(BlockGetter level, Vec3 pos, PathNode n, float stepHeight) {
+        return onLevel(pos, n) ? clearLine(level, pos, n.center(), n.y())
+                : clearSlope(level, pos, (int) Math.floor(pos.y + 0.01), n.center(), n.y(), stepHeight);
+    }
 
     /** Forget the eased aim (a new path, or after a flight). */
     public void reset() {
@@ -88,7 +125,7 @@ public final class WalkSteer {
     public static int advance(Body b, List<PathNode> path, int index) {
         int lookEnd = Math.min(path.size() - 1, index + (int) LOOK_AHEAD + 4);
         for (int j = index; j <= lookEnd; j++) {
-            if (path.get(j).move() == PathNode.Move.FLIGHT) {
+            if (path.get(j).teleport()) {
                 lookEnd = j - 1;
                 break;
             }
@@ -128,7 +165,7 @@ public final class WalkSteer {
         // A step up or a drop counts once stood on its level, a little past it.
         boolean flat = n.move() == PathNode.Move.WALK || n.move() == PathNode.Move.START
                 || b.onGround() && (n.move() == PathNode.Move.DESCEND || n.move() == PathNode.Move.STEP);
-        if (!flat || next.y() != n.y() || next.move() == PathNode.Move.FLIGHT || Math.abs(b.pos().y - n.y()) > 0.6) {
+        if (!flat || next.y() != n.y() || next.teleport() || Math.abs(b.pos().y - n.y()) > 0.6) {
             return false;
         }
         double ax = n.x() + 0.5;
@@ -193,6 +230,10 @@ public final class WalkSteer {
         // and up again, over and over.
         if (n.move() == PathNode.Move.ASCEND && b.onGround() && dy >= -0.05 && dy < CLIMB_LANDED_ABOVE) {
             above = CLIMB_LANDED_ABOVE;
+        } else if (last && b.onGround()) {
+            // On the rim of the block beside it, one up, the end is still a step down: taken as reached, the walk was
+            // over but not at its goal, and the same path was planned again until it gave up.
+            above = 0.6;
         }
         return dx * dx + dz * dz < r * r && dy > -0.75 && dy < above;
     }
@@ -205,6 +246,12 @@ public final class WalkSteer {
 
     /** How far above a climb's node (blocks) the player may stand, on the ground over its cell, and have made it. */
     static final double CLIMB_LANDED_ABOVE = 3.0;
+
+    /**
+     * How far below its node (blocks) the player may stand on a climb's launch spot: a node is the block over its floor,
+     * and that floor may be a slab, the low half of a stair or snow layers. Lower is a hole beside it.
+     */
+    static final double LOW_FLOOR = 0.8;
 
     /** Blocks off the line of a climb at which lining it up strafes back onto the line (see {@link #steer}). */
     static final double SIDE_NUDGE = 0.12;
@@ -244,7 +291,7 @@ public final class WalkSteer {
                 boolean still = hs < 0.06 || lastLaunchPos != null && pos.distanceToSqr(lastLaunchPos) < 0.03 * 0.03;
                 lastLaunchPos = pos;
                 launchTicks = ld < 0.35 && still ? launchTicks + 1 : 0;
-                if ((ld < 0.2 || launchTicks > LAUNCH_SETTLE_TICKS) && still && pos.y > prev.y() - 0.5) {
+                if ((ld < 0.2 || launchTicks > LAUNCH_SETTLE_TICKS) && still && pos.y > prev.y() - LOW_FLOOR) {
                     tallJump = true;
                     hold = true;
                     launchTicks = 0;
@@ -268,7 +315,7 @@ public final class WalkSteer {
         // Off the path's line with no straight walk to the node (a corner cell without floor in between): follow
         // the segment from the previous node instead, a little ahead of where the player is along it.
         Vec3 onLine = special || !b.onGround() || prev.y() != target.y()
-                || clearLine(level, pos, target.center(), target.y()) ? null : alongSegment(prev, target, pos);
+                || straightOn(level, pos, target, stepHeight) ? null : joinSegment(level, prev, target, pos);
         lastBranch = tall ? "tall climb" : precise ? "precise (jump/water)" : special ? "jump node, far" : "look-ahead";
         if (onLine != null) {
             lastBranch = "on segment";
@@ -276,7 +323,8 @@ public final class WalkSteer {
             smoothAim = aim;
         } else {
             // Ease the aim point too: it jumps from node to node, the heading shouldn't.
-            smoothAim = precise || smoothAim == null || smoothAim.distanceToSqr(aim) > 64 ? aim : smoothAim.lerp(aim, 0.25);
+            smoothAim = precise || smoothAim == null || smoothAim.distanceToSqr(aim) > 64 ? aim
+                    : dropsSoon(path, index) ? smoothAim.lerp(aim, 0.25) : ahead(pos, smoothAim.lerp(aim, 0.25), aim);
             aim = smoothAim;
         }
         lastAim = aim;
@@ -311,7 +359,12 @@ public final class WalkSteer {
         float rel = Rotation.wrap(heading - b.yaw());
         int best = Math.floorMod(Math.round(rel / 45f), 8);
         float keptErr = Math.abs(Rotation.wrap(rel - octant * 45f));
-        if (keptErr > 30f) {
+        // Running with the camera about to face the way: W alone, and the turn does the rest. A side key pressed for the
+        // tick or two until the camera is there is a flicker no player makes.
+        turnTicks = Math.abs(rel) > 22.5f ? turnTicks + 1 : 0;
+        if (camera == heading && !precise && b.onGround() && Math.abs(rel) < TURN_IN && turnTicks <= TURN_TICKS && walkingOn(path, index)) {
+            octant = 0;
+        } else if (keptErr > 30f) {
             octant = best;
         }
         // Pressed against a block with the aim a little to one side, W alone pushes into it forever: on a block's edge
@@ -329,10 +382,11 @@ public final class WalkSteer {
         // braking scale with it.
         double speed = Math.hypot(b.velocity().x, b.velocity().z);
         // Brake for the final node: ground friction stops the player within about 1.6 ticks' worth of speed. At
-        // SkyBlock speeds (a block a tick) also before a turn or a drop, or the momentum carries well past it.
+        // SkyBlock speeds (a block a tick) also before a jump or a drop, or the momentum carries well past it. A bend on
+        // open ground is run through: a little wide of the path is fine, and edges are kept to by stayOn.
         boolean onLaunch = toLaunch;
         boolean braking = index == path.size() - 1 && dist < speed * 1.6 && speed > 0.15
-                || corner(path, index) && speed > 0.45 && dist < speed * 2.5
+                || corner(path, index) && speed > 0.45 && dist < speed * 2.5 && !walkingOn(path, index)
                 || onLaunch && dist < speed * 2.0;
         boolean moving = (onLaunch ? dist > 0.12 : dist > 0.1) && !braking && !hold;
         boolean forward = moving && (octant == 7 || octant == 0 || octant == 1);
@@ -363,7 +417,7 @@ public final class WalkSteer {
         }
         Jump j = jump ? Jump.PRESS : b.inWater() ? Jump.KEEP : Jump.LET_GO_ON_GROUND;
         // Sneak for the last stretch onto a tall climb's launch centre: at SkyBlock speed one tap carries ~0.3 blocks.
-        boolean sneak = onLaunch && dist < 1.0 && pos.y > prev.y() - 0.5 || tallJump;
+        boolean sneak = onLaunch && dist < 1.0 && pos.y > prev.y() - LOW_FLOOR || tallJump;
         Step step = new Step(heading, camera, precise, dist, forward, back, left, right, wantSprint, j, sneak);
         if (stats != null && !jump && !sneak) {
             step = land(b, level, path, index, step, moving ? octant : -1);
@@ -444,7 +498,7 @@ public final class WalkSteer {
      * them had the player run whole slopes backwards.
      */
     private static float resting(Body b, List<PathNode> path, int index) {
-        for (int i = ahead(b.pos(), path, index); i < path.size() && path.get(i).move() != PathNode.Move.FLIGHT; i++) {
+        for (int i = ahead(b.pos(), path, index); i < path.size() && !path.get(i).teleport(); i++) {
             Vec3 c = path.get(i).center();
             if (Math.hypot(c.x - b.pos().x, c.z - b.pos().z) >= WAY_AHEAD) {
                 float way = Rotation.between(b.pos(), new Vec3(c.x, b.pos().y, c.z)).yaw();
@@ -491,8 +545,25 @@ public final class WalkSteer {
         return !feet && above;
     }
 
-    /** The point 0.6 blocks ahead of the player's projection onto the segment from {@code a} to {@code b}. */
-    static Vec3 alongSegment(PathNode a, PathNode b, Vec3 pos) {
+    /**
+     * Where to get back onto the segment from {@code a} to {@code b}: the further beside it, the further on, as far as the
+     * player can walk to in a straight line. Aimed right beside them, a fast player swings round toward the line and back.
+     */
+    private static Vec3 joinSegment(BlockGetter level, PathNode a, PathNode b, Vec3 pos) {
+        for (double on = JOIN_SLANT * Math.abs(lateral(a, b, pos)); on > JOIN_NEAREST; on -= 0.5) {
+            Vec3 to = alongSegment(a, b, pos, on);
+            if (clearLine(level, pos, to, b.y())) {
+                return to;
+            }
+        }
+        return alongSegment(a, b, pos, JOIN_NEAREST);
+    }
+
+    private static final double JOIN_NEAREST = 0.6;
+    private static final double JOIN_SLANT = 3;
+
+    /** The point {@code on} blocks ahead of the player's projection onto the segment from {@code a} to {@code b}. */
+    static Vec3 alongSegment(PathNode a, PathNode b, Vec3 pos, double on) {
         double ax = a.x() + 0.5;
         double az = a.z() + 0.5;
         double sx = b.x() + 0.5 - ax;
@@ -501,7 +572,7 @@ public final class WalkSteer {
         if (len < 1e-6) {
             return b.center();
         }
-        double u = ((pos.x - ax) * sx + (pos.z - az) * sz) / (len * len) + 0.6 / len;
+        double u = ((pos.x - ax) * sx + (pos.z - az) * sz) / (len * len) + on / len;
         u = Math.max(0, Math.min(1, u));
         return new Vec3(ax + sx * u, b.y(), az + sz * u);
     }
@@ -551,12 +622,13 @@ public final class WalkSteer {
         for (int j = index + 1; j < path.size(); j++) {
             PathNode a = path.get(j - 1);
             PathNode n = path.get(j);
-            if (n.move() == PathNode.Move.FLIGHT) {
+            if (n.teleport()) {
                 break; // a flight starts exactly on its launch spot (the node before it): walk there, not beyond
             }
             if (!walkLike(path, j)) {
-                // A jump/drop ahead: head for the edge it starts from, so the approach is one straight line.
-                if (!above && best == a.center() || best.equals(a.center())) {
+                // A drop or a gap ahead: head for the edge it starts from, so the approach is one straight line. Before a
+                // climb that edge is the wall climbed: aimed into it, the player slides along whatever is beside the step.
+                if (n.y() <= a.y() && (!above && best == a.center() || best.equals(a.center()))) {
                     best = a.center().add((n.x() - a.x()) * 0.4, 0, (n.z() - a.z()) * 0.4);
                 }
                 break;
@@ -566,11 +638,14 @@ public final class WalkSteer {
                 break;
             }
             // Steps (slabs, stairs) planned along one axis zigzag on a slope taken at an angle: walk it straight.
-            if (n.y() == first.y() && !above ? !clearLine(level, pos, n.center(), n.y())
+            // On one level only when the player stands on it already: below a step the line at its level has no floor yet, and
+            // aimed at every step by itself the player went up them in a zigzag.
+            boolean flat = n.y() == first.y() && !above && onLevel(pos, n);
+            if (flat ? !clearLine(level, pos, n.center(), n.y())
                     : !clearSlope(level, pos, (int) Math.floor(pos.y + 0.01), n.center(), n.y(), stepHeight)) {
                 break;
             }
-            if (!keepsRoom(level, path, index, j, pos)) {
+            if (Math.hypot(n.center().x - pos.x, n.center().z - pos.z) > FITS_NEAR && !keepsRoom(level, path, index, j, pos)) {
                 break;
             }
             best = n.center();
@@ -619,6 +694,11 @@ public final class WalkSteer {
         return null;
     }
 
+    /**
+     * Up to this far (blocks) a straight line only has to fit the player. Held to the path's every node for want of room, the
+     * aim was right at the feet of a fast player, and the way there swung round as they ran past it.
+     */
+    static final double FITS_NEAR = 4;
     /** Room (blocks) kept to each side of a line that leaves the path to cut a bend. */
     static final double ROOM = 1.3;
     /** A line this close (blocks) to the nodes it skips is the path itself, however narrow that is. */

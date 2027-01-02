@@ -200,7 +200,7 @@ public final class WaypointRun {
         PathSettings s = new PathSettings().teleport(true);
         TeleportItem item = TeleportItem.find();
         if (item != null && item.hasInstant()) {
-            s.flight(item.instantRange(), item.instantMana());
+            s.flight(item.instantRange(), item.instantMana()).warp(item.etherRange(), item.etherMana());
         }
         Goal goal = Goal.near(to, 2);
         NavGraph graph = NavPlanner.forArea(HypixelUtil.area());
@@ -369,9 +369,9 @@ public final class WaypointRun {
             out.add(r.status() + " " + (r.reason() == null ? "" : r.reason()) + ", " + r.nodes().size() + " nodes, "
                     + r.millis() + " ms");
             for (PathNode n : r.nodes()) {
-                if (n.move() == PathNode.Move.FLIGHT) {
-                    out.add(String.format(Locale.ROOT, "  FLIGHT to %d %d %d (%d hops, yaw %.1f, pitch %.1f)",
-                            n.x(), n.y(), n.z(), n.hops(), n.yaw(), n.pitch()));
+                if (n.teleport()) {
+                    out.add(String.format(Locale.ROOT, "  %s to %d %d %d (%d hops, yaw %.1f, pitch %.1f)",
+                            n.move(), n.x(), n.y(), n.z(), n.hops(), n.yaw(), n.pitch()));
                 } else {
                     out.add("  " + n.move() + " " + n.x() + " " + n.y() + " " + n.z());
                 }
@@ -390,7 +390,7 @@ public final class WaypointRun {
             Files.createDirectories(file.getParent());
             Files.write(file, out, StandardCharsets.UTF_8);
             lastSaved = file;
-            DebugLog.log("waypoint", "run saved to " + file);
+            DebugLog.log("waypoint", "run saved to " + file.getFileName()); // a run's recording gets it: no folders
             LocalPlayer p = Minecraft.getInstance().player;
             if (p != null) {
                 p.sendSystemMessage(Component.literal(String.format(Locale.ROOT,

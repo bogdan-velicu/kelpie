@@ -21,6 +21,14 @@ class ClimbReachedTest {
     }
 
     @Test
+    void standingOneUpOnTheRimBesideTheEndIsNotTheEnd() {
+        PathNode end = new PathNode(436, 81, 582, PathNode.Move.WALK);
+        assertFalse(WalkSteer.reached(at(436.72, 82.0, 582.82, true, 0), end, true));
+        assertTrue(WalkSteer.reached(at(436.6, 81.0, 582.6, true, 0), end, true));
+        assertTrue(WalkSteer.reached(at(436.6, 81.5, 582.6, true, 0), end, true), "on a slab");
+    }
+
+    @Test
     void stillRisingAboveItIsNot() {
         PathNode ledge = new PathNode(24, 132, 31, PathNode.Move.ASCEND);
         assertFalse(WalkSteer.reached(at(24.5, 134.0, 31.5, false, 0.3), ledge, false));

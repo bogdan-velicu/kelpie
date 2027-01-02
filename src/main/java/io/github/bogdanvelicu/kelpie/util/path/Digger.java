@@ -83,7 +83,7 @@ final class Digger {
     static int undercut(BlockGetter level, List<PathNode> path, int index) {
         for (int j = Math.max(1, index); j < Math.min(path.size(), index + LOOK); j++) {
             PathNode n = path.get(j);
-            if (n.move() != PathNode.Move.FLIGHT && noFloor(level.getBlockState(n.pos().below()))
+            if (!n.teleport() && noFloor(level.getBlockState(n.pos().below()))
                     && !BlockClass.has(BlockClass.of(level.getBlockState(n.pos())), BlockClass.WATER)) {
                 return j;
             }
@@ -100,7 +100,7 @@ final class Digger {
     static List<BlockPos> rejoin(BlockGetter level, List<PathNode> path, int gap) {
         List<BlockPos> out = new ArrayList<>();
         for (int j = gap + 1; j < Math.min(path.size(), gap + 1 + LOOK); j++) {
-            if (path.get(j).move() != PathNode.Move.FLIGHT && !noFloor(level.getBlockState(path.get(j).pos().below()))) {
+            if (!path.get(j).teleport() && !noFloor(level.getBlockState(path.get(j).pos().below()))) {
                 out.add(path.get(j).pos());
             }
         }

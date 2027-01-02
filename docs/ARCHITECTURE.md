@@ -119,6 +119,14 @@ the shipped list, in that order, and `NpcSearch` decides what to do for a name.
 The shipped list, `assets/kelpie/npcs.txt`, comes from the NotEnoughUpdates item repository. To update it, clone
 <https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO> and run `python scripts/npcs.py <clone>`; never edit it by hand.
 
+### The ways on an island
+
+`assets/kelpie/maps/<island id>.map` holds the ways people walk on 17 islands, from the SkyHanni project's repository of
+constants. `IslandMap` finds the way on it and `FarWalk` follows it; `Pathfinder` does the steps in between. The links are not
+taken on trust: as soon as the blocks ahead are there each is tried, and ladders, long jumps and deep drops, which the walker
+can't do, are led around. To update the maps, clone <https://github.com/SkyHanniStudios/SkyHanni-REPO> and run
+`python scripts/maps.py <clone>`; never edit them by hand.
+
 ## Where new code goes
 
 - A new feature: `modules/<area>/<Name>.java`, registered in `ModuleRegistry`. Pick the area by the

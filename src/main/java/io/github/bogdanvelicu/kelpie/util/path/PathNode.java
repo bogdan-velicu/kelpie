@@ -27,12 +27,19 @@ public record PathNode(int x, int y, int z, Move move, float yaw, float pitch, i
      */
     public enum Move {
         START, WALK, DIAGONAL, STEP, ASCEND, DESCEND, GAP_JUMP, SWIM_UP, SWIM_DOWN, FLIGHT,
+        /** An Etherwarp from the node before straight onto this one's floor. */
+        WARP,
         /** One hop of a flight, ending in the air: only inside a search, a path has the whole {@link #FLIGHT}. */
         HOP;
 
         public boolean needsJump() {
             return this == ASCEND || this == GAP_JUMP;
         }
+    }
+
+    /** Whether the player is teleported here ({@link Move#FLIGHT}, {@link Move#WARP}): it cannot be walked to. */
+    public boolean teleport() {
+        return move == Move.FLIGHT || move == Move.WARP;
     }
 
     public BlockPos pos() {

@@ -14,6 +14,8 @@ final class TravelClock {
     static final double TAKE_OFF = 4;
     /** Ticks from touching down to walking on. */
     static final double LANDING = 3;
+    /** Ticks from running to an Etherwarp's click: the item, sneaking, an aim that has to be exact. */
+    static final double WARP_AIM = 9;
     /** Extra ticks a turn between two clicks takes, per degree and at most. */
     static final double BEND = 0.16;
     static final double MAX_BEND = 7;
@@ -64,7 +66,7 @@ final class TravelClock {
         for (int i = 1; i < path.size(); i++) {
             PathNode a = path.get(i - 1);
             PathNode b = path.get(i);
-            if (b.move() == PathNode.Move.FLIGHT) {
+            if (b.teleport()) {
                 for (PathNode.Hop h : b.via()) {
                     double[] look = Transmission.dir(h.yaw(), 0);
                     sum += came == null ? 0 : turnBack(came[0], came[2], look[0], look[2]);
@@ -154,6 +156,25 @@ final class TravelClock {
             PathNode a = path.get(i - 1);
             PathNode b = path.get(i);
             double d = Math.hypot(b.x() - a.x(), b.z() - a.z());
+            if (b.move() == PathNode.Move.WARP) {
+                double[] look = Transmission.dir(b.yaw(), b.pitch());
+                air += WARP_AIM + (heading == null ? 0 : bend(angle(heading, flat(look)))) + s.hopTicks;
+                double now = run * s.runAllowance + air + wait;
+                mana = Math.min(s.manaMost, mana + (now - since) * s.manaPerTick);
+                since = now;
+                if (mana < s.warpMana) {
+                    double w = s.manaPerTick <= 0 ? 10_000 : (s.warpMana - mana) / s.manaPerTick;
+                    wait += w;
+                    since += w;
+                    mana = s.warpMana;
+                }
+                mana -= s.warpMana;
+                hops++;
+                air += LANDING;
+                run += SPEED_UP * v / 2;
+                heading = flat(look);
+                continue;
+            }
             if (b.move() == PathNode.Move.FLIGHT) {
                 double[] look = Transmission.dir(b.yaw(), b.pitch());
                 air += TAKE_OFF + (heading == null ? 0 : bend(angle(heading, flat(look))) / 2);

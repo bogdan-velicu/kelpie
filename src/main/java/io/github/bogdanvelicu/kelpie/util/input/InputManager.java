@@ -13,6 +13,7 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Input actuation: holds, taps and clicks vanilla key mappings on behalf of a module, plus hotbar
@@ -230,25 +231,22 @@ public final class InputManager {
         return HOLDS.get(key).containsKey(owner);
     }
 
+    /** Keys held right now and the names of those who hold them. */
+    public static Map<InputKey, List<String>> held() {
+        Map<InputKey, List<String>> held = new EnumMap<>(InputKey.class);
+        HOLDS.forEach((key, owners) -> {
+            if (!owners.isEmpty()) {
+                held.put(key, owners.keySet().stream()
+                        .map(o -> o instanceof Module m ? m.getName() : o.getClass().getSimpleName()).toList());
+            }
+        });
+        return held;
+    }
+
     /** Keys held right now and by whom, e.g. "FORWARD(PathExecutor) ATTACK(Mining Macro)"; "" when none. */
     public static String heldSummary() {
-        StringBuilder sb = new StringBuilder();
-        for (Map.Entry<InputKey, Map<Object, Integer>> e : HOLDS.entrySet()) {
-            if (e.getValue().isEmpty()) {
-                continue;
-            }
-            if (!sb.isEmpty()) {
-                sb.append(' ');
-            }
-            sb.append(e.getKey()).append('(');
-            boolean first = true;
-            for (Object o : e.getValue().keySet()) {
-                sb.append(first ? "" : ",").append(o instanceof io.github.bogdanvelicu.kelpie.module.Module m ? m.getName() : o.getClass().getSimpleName());
-                first = false;
-            }
-            sb.append(')');
-        }
-        return sb.toString();
+        return held().entrySet().stream().map(e -> e.getKey() + "(" + String.join(",", e.getValue()) + ")")
+                .collect(Collectors.joining(" "));
     }
 
     /** True while {@code owner} holds any key. */
@@ -328,6 +326,42 @@ public final class InputManager {
     }
 
     /**
+     * One right click on the block at {@code pos}: it goes out on the next tick, and only if the crosshair is on that
+     * block then. A camera on the move may be past it by that time, and the click would use the held item or its ability
+     * instead; {@code missed} is told.
+     */
+    public static boolean rightClickOn(Object owner, net.minecraft.core.BlockPos pos, Runnable missed) {
+        if (!click(owner, InputKey.USE)) {
+            return false;
+        }
+        if (!checksUses) {
+            checksUses = true;
+            UseItemEvents.register(InputManager::offTheBlock);
+        }
+        useOn = pos;
+        useMissed = missed;
+        return true;
+    }
+
+    private static boolean checksUses;
+    private static net.minecraft.core.BlockPos useOn;
+    private static Runnable useMissed;
+
+    /** Whether the click going out now was meant for a block the crosshair is not on. */
+    private static boolean offTheBlock() {
+        net.minecraft.core.BlockPos pos = useOn;
+        if (pos == null || injectedClicks(InputKey.USE) == 0) {
+            return false;
+        }
+        useOn = null;
+        if (io.github.bogdanvelicu.kelpie.util.rotation.Raycast.isLookingAt(pos)) {
+            return false;
+        }
+        useMissed.run();
+        return true;
+    }
+
+    /**
      * One right click that only uses the held item, on the next tick at the point a vanilla click would run: no
      * interaction with the entity or block under the crosshair. For teleport items (Aspect of the Void): a plain
      * right click on a Hypixel NPC opens its menu instead of teleporting.
@@ -352,6 +386,9 @@ public final class InputManager {
     public static boolean click(Object owner, InputKey key) {
         if (owner == null || !canAct()) {
             return false;
+        }
+        if (key == InputKey.USE) {
+            useOn = null; // the one before never went out
         }
         PENDING_CLICKS.merge(key, 1, Integer::sum);
         return true;

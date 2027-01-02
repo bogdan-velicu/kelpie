@@ -5,6 +5,8 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import io.github.bogdanvelicu.kelpie.Kelpie;
 import io.github.bogdanvelicu.kelpie.module.Category;
 import io.github.bogdanvelicu.kelpie.module.Module;
+import io.github.bogdanvelicu.kelpie.modules.common.SharedSettings;
+import io.github.bogdanvelicu.kelpie.modules.common.Travel;
 import io.github.bogdanvelicu.kelpie.setting.BooleanSetting;
 import io.github.bogdanvelicu.kelpie.util.client.ChatUtil;
 import io.github.bogdanvelicu.kelpie.util.client.Clock;
@@ -63,6 +65,7 @@ public class NpcFinder extends Module {
     /** Stops walking after this many seconds without getting anywhere; the marker stays. */
     private static final int GIVE_UP = 10;
     private final BooleanSetting tracer = bool("Tracer", "Draw a line from the crosshair to the NPC.", true);
+    private final BooleanSetting allowTeleporting = shared(SharedSettings.ALLOW_TELEPORTING);
 
     private List<NpcDirectory.Entry> lastMatches = List.of();
     /** Who is marked, at the last known position; null when nobody is. */
@@ -242,7 +245,7 @@ public class NpcFinder extends Module {
             if (inSight != null) {
                 arrived(); // else wait to see whether anybody is here
             }
-        }, this::noWay);
+        }, this::noWay).travel(Travel.settings(allowTeleporting.isEnabled(), SharedSettings.MANA_RESERVE.getInt()));
     }
 
     /** Marks {@code npc} once the player is on its island, and offers the way there. The player clicks; this never warps. */

@@ -91,7 +91,7 @@ Macros that fight use the weapon you hold when you start them, else the one you 
 | Faction Quests | Shows your Crimson Isle daily faction quests from the tab list, what each one needs, and marks where the miniboss, Dojo and Kuudra quests are done. | Unit tests |
 | Free Cam | Flies the camera around while your player stays put or a macro keeps running. | Played |
 | Free Look | Looks around your player in third person without turning them; scroll to zoom. | Played |
-| NPC Finder | Marks an NPC and walks you there: `/kelpie findnpc <name>`. Knows over 500 NPCs from a list, whose places can be out of date, and learns every one you come near, also on your own island; for one on another island it offers the warp. | Played |
+| NPC Finder | Marks an NPC and walks you there: `/kelpie findnpc <name>`. Knows over 500 NPCs from a list, whose places can be out of date, and learns every one you come near, also on your own island; for one on another island it offers the warp. Long walks go by the ways people take, from [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni-REPO)'s island maps, and teleport where that saves time. | Played |
 | Profit Tracker | Shows what the items you gain are worth and the coins per hour, for a macro run or play by hand. Prices come from the bazaar, with the lowest BIN for items it doesn't sell (see below). | Simulation |
 | Debug Log HUD | Shows what the macros decide, and errors. | Played |
 | Pathfinder Debug HUD | Shows the goal, length and search time of the current walk. | Played |

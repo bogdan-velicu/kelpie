@@ -1,0 +1,125 @@
+replay cut from a bug report
+expect: arrives
+player: 436.72 82.00 582.82 yaw -1604.0 pitch 4.7
+== replay: stats ==
+stats: movement speed 0.40000, jump boost 6, step height 1.20
+
+== replay: path ==
+goal oneOf(6 spots near 436, 81, 582), planned 0 s before the report
+436 82 582 START
+435 81 582 DESCEND
+436 81 582 WALK
+
+== replay: blocks ==
+box 431 77 578 440 87 586
+p 0 minecraft:air
+p 1 minecraft:stone
+p 2 minecraft:coal_ore
+p 3 minecraft:iron_ore
+p 4 minecraft:orange_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false]
+p 5 minecraft:orange_stained_glass
+p 6 minecraft:orange_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]
+p 7 minecraft:orange_stained_glass_pane[east=true,north=false,south=true,waterlogged=false,west=false]
+p 8 minecraft:orange_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=true]
+p 9 minecraft:orange_stained_glass_pane[east=false,north=true,south=false,waterlogged=false,west=true]
+p 10 minecraft:orange_stained_glass_pane[east=true,north=false,south=false,waterlogged=false,west=false]
+p 11 minecraft:orange_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=true]
+r 77 578 1*10
+r 77 579 1*10
+r 77 580 1*10
+r 77 581 1*10
+r 77 582 1*10
+r 77 583 1*10
+r 77 584 1*2 2*1 1*7
+r 77 585 1*1 2*2 1*7
+r 77 586 1*10
+r 78 578 1*10
+r 78 579 1*10
+r 78 580 1*6 2*2 1*2
+r 78 581 1*6 2*3 1*1
+r 78 582 1*6 2*2 1*2
+r 78 583 1*10
+r 78 584 1*2 2*1 1*7
+r 78 585 1*1 2*2 1*7
+r 78 586 1*10
+r 79 578 1*10
+r 79 579 1*10
+r 79 580 1*3 2*5 1*2
+r 79 581 1*3 2*6 1*1
+r 79 582 1*3 2*6 1*1
+r 79 583 1*10
+r 79 584 1*10
+r 79 585 1*2 2*1 1*7
+r 79 586 1*2 3*1 1*7
+r 80 578 1*10
+r 80 579 1*10
+r 80 580 1*4 2*2 1*4
+r 80 581 1*3 2*5 1*2
+r 80 582 1*3 2*5 1*2
+r 80 583 1*10
+r 80 584 1*10
+r 80 585 1*10
+r 80 586 1*10
+r 81 578 1*3 0*2 1*5
+r 81 579 1*3 0*3 1*4
+r 81 580 1*4 0*3 1*3
+r 81 581 1*4 0*3 1*3
+r 81 582 1*3 0*5 1*2
+r 81 583 1*2 0*4 1*4
+r 81 584 1*3 0*4 1*3
+r 81 585 1*3 0*5 1*2
+r 81 586 1*3 0*3 1*4
+r 82 578 0*2 1*1 0*3 1*4
+r 82 579 0*7 1*3
+r 82 580 0*8 1*2
+r 82 581 0*8 1*2
+r 82 582 0*8 1*2
+r 82 583 0*7 1*3
+r 82 584 0*8 1*2
+r 82 585 0*8 1*2
+r 82 586 0*3 4*1 0*4 1*2
+r 83 578 0*6 1*4
+r 83 579 0*7 1*3
+r 83 580 0*8 1*2
+r 83 581 0*7 1*3
+r 83 582 0*7 1*3
+r 83 583 0*7 1*3
+r 83 584 0*7 1*3
+r 83 585 0*6 1*4
+r 83 586 0*3 5*1 0*3 1*3
+r 84 578 0*5 1*4 6*1
+r 84 579 0*7 1*3
+r 84 580 0*8 1*2
+r 84 581 0*7 1*3
+r 84 582 0*7 1*3
+r 84 583 0*6 1*4
+r 84 584 0*7 1*3
+r 84 585 0*3 7*1 8*1 0*3 1*2
+r 84 586 0*3 5*1 9*1 0*3 1*2
+r 85 578 0*2 1*1 0*4 1*3
+r 85 579 0*8 1*2
+r 85 580 0*7 1*3
+r 85 581 0*8 1*2
+r 85 582 0*7 1*3
+r 85 583 0*7 1*3
+r 85 584 0*8 1*2
+r 85 585 0*4 5*1 0*2 1*3
+r 85 586 0*8 1*2
+r 86 578 0*5 1*5
+r 86 579 0*7 1*3
+r 86 580 0*7 1*3
+r 86 581 0*6 1*4
+r 86 582 0*6 1*4
+r 86 583 0*6 1*4
+r 86 584 0*5 4*1 0*1 1*3
+r 86 585 0*4 10*1 11*1 1*4
+r 86 586 0*6 1*4
+r 87 578 0*4 1*6
+r 87 579 0*6 1*4
+r 87 580 0*6 1*4
+r 87 581 0*5 1*5
+r 87 582 0*6 1*4
+r 87 583 0*6 1*4
+r 87 584 0*5 1*5
+r 87 585 0*6 1*4
+r 87 586 0*6 1*4

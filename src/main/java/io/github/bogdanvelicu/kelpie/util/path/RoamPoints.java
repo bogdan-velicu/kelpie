@@ -15,8 +15,11 @@ import net.minecraft.core.BlockPos;
 public record RoamPoints(List<BlockPos> points, double[][] cost) {
     /** Blocks between points: all ground is about this near one. */
     static final double SPACING = 9;
-    /** How far (blocks walked) the ways between neighbouring points are measured; longer ones are put together. */
-    private static final double NEIGHBOUR = 30;
+    /**
+     * How far (blocks walked) the ways between neighbouring points are measured; longer ones are put together. At 30 a city on
+     * several floors fell into pieces, and the round was a quarter of it or nearly all, by where the player started.
+     */
+    private static final double NEIGHBOUR = 60;
     private static final int MAX_POINTS = 300;
 
     static final RoamPoints NONE = new RoamPoints(List.of(), new double[0][0]);
@@ -54,9 +57,20 @@ public record RoamPoints(List<BlockPos> points, double[][] cost) {
                 }
             }
         }
-        // Down a ledge and no way back up: not a place to roam.
-        int[] keep = java.util.stream.IntStream.range(0, n)
-                .filter(i -> cost[0][i] < Double.POSITIVE_INFINITY && cost[i][0] < Double.POSITIVE_INFINITY).toArray();
+        // Down a ledge and no way back up: not a place to roam. What counts is the most ground with ways both to and from
+        // all of it, not the way back to the start: that may be such a ledge itself, with the whole place below it.
+        int[] keep = new int[0];
+        for (int c = 0; c < n; c++) {
+            int at = c;
+            if (cost[0][c] == Double.POSITIVE_INFINITY || java.util.Arrays.binarySearch(keep, c) >= 0) {
+                continue;
+            }
+            int[] round = java.util.stream.IntStream.range(0, n)
+                    .filter(i -> cost[at][i] < Double.POSITIVE_INFINITY && cost[i][at] < Double.POSITIVE_INFINITY).toArray();
+            if (round.length > keep.length) {
+                keep = round;
+            }
+        }
         double[][] kept = new double[keep.length][keep.length];
         List<BlockPos> points = new ArrayList<>();
         for (int i = 0; i < keep.length; i++) {

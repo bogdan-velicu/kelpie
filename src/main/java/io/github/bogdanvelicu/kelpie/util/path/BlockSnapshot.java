@@ -15,7 +15,7 @@ import net.minecraft.world.level.chunk.PalettedContainer;
  * section rows the search may visit. All-air sections are not copied.
  *
  * <p>{@link #get} returns {@code null} for positions outside the box or in unloaded chunks (treated as
- * impassable), and air above the captured rows.
+ * impassable), above and below the captured rows too, and air above the world.
  */
 public final class BlockSnapshot {
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -28,6 +28,7 @@ public final class BlockSnapshot {
     private final int minSection;
     private final int maxSection;
     private final int worldMinSection;
+    private final int worldMaxSection;
     private int sectionsCopied;
     /** A made-up world instead of copied chunks (fast tests); null for a real capture. */
     private Lookup lookup;
@@ -38,7 +39,7 @@ public final class BlockSnapshot {
         BlockState at(int x, int y, int z);
     }
 
-    private BlockSnapshot(int minX, int maxX, int minZ, int maxZ, int minSection, int maxSection, int worldMinSection) {
+    private BlockSnapshot(int minX, int maxX, int minZ, int maxZ, int minSection, int maxSection, int worldMinSection, int worldMaxSection) {
         this.minX = minX;
         this.maxX = maxX;
         this.minZ = minZ;
@@ -46,12 +47,30 @@ public final class BlockSnapshot {
         this.minSection = minSection;
         this.maxSection = maxSection;
         this.worldMinSection = worldMinSection;
+        this.worldMaxSection = worldMaxSection;
     }
 
     /**
      * Copy the box {@code [minX..maxX] x [minY..maxY] x [minZ..maxZ]} (block coordinates, inclusive).
      * Client thread only.
      */
+    /** Whether a chunk of its box is loaded now that was not when it was taken. */
+    boolean lacksLoaded(ClientLevel level) {
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                if (!columns.containsKey(key(cx, cz)) && level.getChunkSource().getChunkNow(cx, cz) != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Takes the chunks it lacks from an {@code older} snapshot of the same box. */
+    void fillFrom(BlockSnapshot older) {
+        older.columns.forEach(columns::putIfAbsent);
+    }
+
     public static BlockSnapshot capture(ClientLevel level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         return capture(level, minX, minY, minZ, maxX, maxY, maxZ, null);
     }
@@ -63,8 +82,9 @@ public final class BlockSnapshot {
     public static BlockSnapshot capture(ClientLevel level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
                                         TerrainMemory memory) {
         int worldMinSection = level.getMinSectionY();
+        int worldMaxSection = level.getMaxSectionY();
         if (memory != null) {
-            BlockSnapshot snap = new BlockSnapshot(minX, maxX, minZ, maxZ, worldMinSection, level.getMaxSectionY(), worldMinSection);
+            BlockSnapshot snap = new BlockSnapshot(minX, maxX, minZ, maxZ, worldMinSection, worldMaxSection, worldMinSection, worldMaxSection);
             for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
                 for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
                     PalettedContainer<BlockState>[] sections = memory.sections(cx, cz);
@@ -75,10 +95,9 @@ public final class BlockSnapshot {
             }
             return snap;
         }
-        int worldMaxSection = level.getMaxSectionY();
         int minS = Math.max(worldMinSection, minY >> 4);
         int maxS = Math.min(worldMaxSection, maxY >> 4);
-        BlockSnapshot snap = new BlockSnapshot(minX, maxX, minZ, maxZ, minS, maxS, worldMinSection);
+        BlockSnapshot snap = new BlockSnapshot(minX, maxX, minZ, maxZ, minS, maxS, worldMinSection, worldMaxSection);
         for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
             for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
@@ -108,10 +127,10 @@ public final class BlockSnapshot {
 
     /**
      * A snapshot of a made-up world over the box (block coordinates, inclusive), for fast tests: {@code lookup} gives
-     * each state; below {@code minY} is unknown, above {@code maxY} air, as for a capture.
+     * each state; below {@code minY} and above {@code maxY} is unknown, as for a capture.
      */
     public static BlockSnapshot of(Lookup lookup, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
-        BlockSnapshot snap = new BlockSnapshot(minX, maxX, minZ, maxZ, minY >> 4, maxY >> 4, minY >> 4);
+        BlockSnapshot snap = new BlockSnapshot(minX, maxX, minZ, maxZ, minY >> 4, maxY >> 4, minY >> 4, Integer.MAX_VALUE);
         snap.lookup = lookup;
         return snap;
     }
@@ -123,7 +142,7 @@ public final class BlockSnapshot {
         }
         if (lookup != null) {
             int s = y >> 4;
-            return s < minSection ? null : s > maxSection ? AIR : lookup.at(x, y, z);
+            return s < minSection || s > maxSection ? null : lookup.at(x, y, z);
         }
         int s = y >> 4;
         if (s < minSection) {
@@ -134,7 +153,8 @@ public final class BlockSnapshot {
             return null;
         }
         if (s > maxSection) {
-            return AIR;
+            // Air there let climbs be planned through the top of the copy, into the rock that goes on above it.
+            return s > worldMaxSection ? AIR : null;
         }
         PalettedContainer<BlockState> section = column[s - minSection];
         return section == null ? AIR : section.get(x & 15, y & 15, z & 15);
